@@ -91,6 +91,12 @@ class UserInternalController {
     this.users = users;
   }
 
+  @GetMapping("/internal/userssyy/{id}/nickname")
+  public String nickname(@PathVariable long id) {
+    var user = users.get(id);
+    return user != null && user.enabled() ? user.nickname() : "";
+  }
+
   @GetMapping("/internal/userssyy/{id}/active")
   public boolean active(@PathVariable long id) {
     var user = users.get(id);

@@ -68,7 +68,7 @@ class SecurityConfig {
           .permitAll()
           .requestMatchers(HttpMethod.POST, "/api/userssyy/register", "/api/userssyy/login")
           .permitAll()
-          .requestMatchers(HttpMethod.GET, "/api/productssyy/**", "/api/categoriessyy/**")
+          .requestMatchers(HttpMethod.GET, "/api/productssyy/**", "/api/categoriessyy/**", "/api/forumsyy/**")
           .permitAll()
           .anyRequest()
           .authenticated()

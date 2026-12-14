@@ -19,7 +19,7 @@ class Routes {
     var routes = builder.routes();
     routes.route("users", p -> p.path("/api/userssyy/**").uri("lb://reloop-user"));
     routes.route("products", p ->
-      p.path("/api/productssyy/**", "/api/categoriessyy/**").uri("lb://reloop-product")
+      p.path("/api/productssyy/**", "/api/categoriessyy/**", "/api/forumsyy/**").uri("lb://reloop-product")
     );
     routes.route("orders", p -> p.path("/api/orderssyy/**").uri("lb://reloop-order"));
     routes.route("swagger", p -> p.path("/swagger-ui/**", "/swagger-ui.html").uri("lb://reloop-user"));

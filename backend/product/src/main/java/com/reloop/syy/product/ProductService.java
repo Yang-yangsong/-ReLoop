@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.*;
 
 @FeignClient(name = "reloop-user")
 interface UserClient {
+  @GetMapping("/internal/userssyy/{id}/nickname")
+  String nickname(@PathVariable("id") long id);
+
   @GetMapping("/internal/userssyy/{id}/active")
   boolean active(@PathVariable("id") long id);
 }
