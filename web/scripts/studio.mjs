@@ -1,0 +1,70 @@
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "msedge", args: ["--enable-unsafe-swiftshader"] });
+try {
+  for (const [width, height] of [
+    [1440, 960],
+    [390, 844],
+    [768, 1024],
+  ]) {
+    const mobile = width < 700;
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile });
+    page.setDefaultTimeout(9000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("http://127.0.0.1:5173");
+    await page.locator("canvas:not(.hidden)").waitFor();
+    await page.locator(".ticket").waitFor();
+    await page.waitForTimeout(1000);
+    const save = (mode) => page.screenshot({ path: "../.runtime/" + mode + "-" + width + ".png" });
+    await save("take");
+    const rect = await page.locator(".instrument").boundingBox();
+    const cx = rect.x + rect.width / 2,
+      cy = rect.y + rect.height / 2;
+    if (mobile) {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, x) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y: cy }],
+        });
+      await touch("touchStart", cx - 45);
+      await touch("touchMove", cx + 12);
+      await touch("touchMove", cx + 65);
+      await touch("touchEnd", cx + 65);
+    } else {
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx - 118, cy + 8, { steps: 8 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(400);
+    await save("turn");
+    await page.getByText("拆解镜头", { exact: true }).click();
+    await page.locator(".frame.split").waitFor();
+    await page.waitForTimeout(1000);
+    await save("split");
+    await page.getByText("合上镜头", { exact: true }).click();
+    await page.evaluate(() =>
+      window.scrollTo(0, document.querySelector(".story").offsetTop + innerHeight * 0.35),
+    );
+    await page.locator(".frame.split").waitFor();
+    await page.waitForTimeout(500);
+    await save("scroll");
+    assert(Math.abs((await page.locator(".frame").boundingBox()).y) < 5);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(600);
+    await page.getByLabel("下一件").click();
+    await page.locator(".frame.film canvas:not(.hidden)").waitFor();
+    await page.waitForTimeout(900);
+    if (width === 1440) await save("roll");
+    await page.locator(".trigger").click();
+    await page.waitForTimeout(900);
+    assert((await page.locator("#market").boundingBox()).y < height / 2);
+    assert.deepEqual(errors, []);
+    console.log(width, "3D, split, scroll, switch, shutter passed");
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

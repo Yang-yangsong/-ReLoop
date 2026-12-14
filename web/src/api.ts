@@ -1,0 +1,91 @@
+import { ref } from "vue";
+export const U = "/api/userssyy",
+  P = "/api/productssyy",
+  C = "/api/categoriessyy",
+  O = "/api/orderssyy";
+export type User = {
+  id: number;
+  nickname: string;
+  username: string;
+  role: "ADMIN" | "USER";
+  enabled: boolean;
+};
+export type Login = { token: string; user: User };
+export type Item = {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  image: string;
+  location: string;
+  categoryId: number;
+  quality: string;
+  sellerId: number;
+  status: string;
+};
+export type Trade = {
+  id: string;
+  productId: number;
+  price: number;
+  productName: string;
+  sellerId: number;
+  buyerId: number;
+  status: string;
+  createdAt: string;
+};
+export const session = ref<Login | null>(JSON.parse(sessionStorage.getItem("reloop") || "null"));
+export function setLogin(data: Login | null) {
+  session.value = data;
+  if (data) sessionStorage.setItem("reloop", JSON.stringify(data));
+  else sessionStorage.removeItem("reloop");
+}
+export async function api<T>(path: string, method = "GET", body?: unknown, key?: string): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (session.value) headers.Authorization = "Bearer " + session.value.token;
+  if (key) headers["Idempotency-Key"] = key;
+  if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw Error("网络连接中断，请稍后刷新查看结果");
+  }
+  const data = await response.json().catch(() => null);
+  if (response.status === 401 && session.value) setLogin(null);
+  if (!response.ok || !data || data.code !== 200) throw Error(data?.message || "服务暂时不可用，请稍后再试");
+  return data.data;
+}
+export const colors: Record<string, string> = {
+  film: "#e4dfd3",
+  lens: "#dce1e0",
+  bag: "#e4e9d8",
+  ball: "#eedccc",
+  camera: "#e2e7eb",
+  cup: "#dfeaec",
+  phones: "#fae4cd",
+  books: "#efe4d2",
+  lamp: "#ebe5d9",
+  vinyl: "#ece1db",
+};
+export const objects = Object.keys(colors);
+export const photo = (key: string) =>
+  objects.includes(key) ? "/objects/" + key + ".webp" : P + "/images/" + key;
+export const price = (n: number) =>
+  n == null ? "—" : "¥" + Number(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+export const labels: Record<string, string> = {
+  PENDING: "待审核",
+  ON_SALE: "在售",
+  LOCKED: "已预订",
+  SOLD: "已售出",
+  OFFLINE: "已下架",
+  CREATING: "正在核对",
+  CONFIRMING: "确认中",
+  CANCELLING: "取消中",
+  COMPLETED: "已完成",
+  CANCELLED: "已取消",
+};
