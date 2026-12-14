@@ -57,33 +57,31 @@ try {
     await p.locator(".frame.film .instrument.live").waitFor();
     await p.locator(".dissect").click();
     async function checkControls(theme) {
-      for (const group of [".pager", ".roll .transport"]) {
-        const buttons = p.locator(group + " button");
-        const count = await buttons.count();
-        if (count !== (group === ".pager" ? 2 : 3)) throw Error("Missing " + group);
-        for (const mode of ["hover", "focus-visible"]) {
-          await p.mouse.move(0, 0);
-          for (let i = 0; i < count; i++) {
-            const button = buttons.nth(i);
-            if (mode === "hover") await button.hover();
-            else if (!i) {
-              await buttons.nth(1).focus();
-              await p.keyboard.press("Shift+Tab");
-            } else await p.keyboard.press("Tab");
-            const selector = group + " button:" + mode + " svg";
-            await button.locator("svg").waitFor();
-            await p.waitForTimeout(240);
-            const result = await p.evaluate(inspect, selector);
-            if (result.count !== 1 || result.issues.length)
-              throw Error([theme, group, i, mode, JSON.stringify(result)].join(" "));
-            if (group === ".pager")
-              await p
-                .locator(group)
-                .screenshot({ path: "../.runtime/pager-" + theme + "-" + mode + i + ".jpg", quality: 98 });
-          }
+      const group = ".pager";
+      const buttons = p.locator(group + " button");
+      const count = await buttons.count();
+      if (count !== 2) throw Error("Missing " + group);
+      for (const mode of ["hover", "focus-visible"]) {
+        await p.mouse.move(0, 0);
+        for (let i = 0; i < count; i++) {
+          const button = buttons.nth(i);
+          if (mode === "hover") await button.hover();
+          else if (!i) {
+            await buttons.nth(1).focus();
+            await p.keyboard.press("Shift+Tab");
+          } else await p.keyboard.press("Tab");
+          const selector = group + " button:" + mode + " svg";
+          await button.locator("svg").waitFor();
+          await p.waitForTimeout(240);
+          const result = await p.evaluate(inspect, selector);
+          if (result.count !== 1 || result.issues.length)
+            throw Error([theme, group, i, mode, JSON.stringify(result)].join(" "));
+          await p
+            .locator(group)
+            .screenshot({ path: "../.runtime/pager-" + theme + "-" + mode + i + ".jpg", quality: 98 });
         }
       }
-      console.log(theme, "pager and reel hover + keyboard passed");
+      console.log(theme, "pager hover + keyboard passed");
     }
     if (width === 1440) await checkControls("day");
     await p.locator(".theme-key").click();

@@ -74,16 +74,38 @@
   display: flex;
   gap: 9px;
   flex: none;
-  transform: translateX(calc(var(--travel, 0px) * -1 - 47px));
-  transition: transform 0.18s ease-out;
+  transform: translateX(-47px);
 }
-.roll button {
+.roll-track button {
   display: block;
   position: relative;
   overflow: hidden;
   width: clamp(124px, 12.2vw, 190px);
   height: clamp(90px, 8.75vw, 134px);
   background: #e8e4d8;
+}
+.roll.reverse {
+  margin-top: 6px;
+  padding: 14px 0;
+  background: #302822;
+}
+.roll.reverse::before,
+.roll.reverse::after {
+  height: 6px;
+  background: repeating-linear-gradient(90deg, #e4d7bf 0 5px, transparent 5px 15px);
+}
+.roll.reverse::before {
+  top: 4px;
+}
+.roll.reverse::after {
+  bottom: 4px;
+}
+.reverse .roll-track {
+  gap: 8px;
+}
+.reverse .roll-track button {
+  width: clamp(106px, 10.4vw, 162px);
+  height: clamp(77px, 7.45vw, 114px);
 }
 .roll img {
   height: 114%;
@@ -97,7 +119,7 @@
   object-fit: cover;
   transform: translateY(-6%);
 }
-.roll button:nth-child(even) img {
+.roll .alternate img {
   transform: translateY(-6%) scale(1.14) rotate(7deg);
 }
 .roll button:hover img {
@@ -119,8 +141,7 @@
   outline-color: white;
 }
 .frame {
-  position: sticky;
-  top: 0;
+  position: relative;
   min-height: 532px;
   height: var(--view);
   isolation: isolate;
@@ -691,9 +712,30 @@
   .roll-track {
     gap: 6px;
   }
-  .roll button {
+  .roll-track button {
     width: 112px;
     height: 80px;
+  }
+  .roll.reverse {
+    margin-top: 4px;
+    padding: 10px 0;
+  }
+  .reverse .roll-track {
+    gap: 5px;
+  }
+  .reverse .roll-track button {
+    width: 96px;
+    height: 68px;
+  }
+  .roll.reverse::before,
+  .roll.reverse::after {
+    height: 4px;
+  }
+  .roll.reverse::before {
+    top: 3px;
+  }
+  .roll.reverse::after {
+    bottom: 3px;
   }
   .roll::before,
   .roll::after {

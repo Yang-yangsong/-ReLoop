@@ -2,15 +2,17 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
 import { photo, colors, objects, type Item } from "./api";
 import { motion } from "./motion";
-import { Pause, Play, ChevronRight, ChevronLeft } from "lucide-vue-next";
-const props = defineProps<{ items: Item[]; offset: number }>();
+const props = defineProps<{ items: Item[]; offset: number; reverse?: boolean }>();
 const emit = defineEmits<{ detail: [Item] }>();
 const reel = ref<HTMLElement>(),
   track = ref<HTMLElement>();
-const list = computed(() => props.items);
-const passes = computed(() => Math.ceil(15 / Math.max(1, list.value.length)) + 1);
-const playing = ref(motion.value);
-const hover = ref(false);
+const passes = computed(() => Math.ceil(11 / Math.max(1, props.items.length)) + 1);
+const speed = computed(() => (props.reverse ? -30 : 43));
+function phase() {
+  return props.reverse ? step * 0.62 - props.offset * 0.7 : 47 + props.offset;
+}
+const hover = ref(false),
+  focused = ref(false);
 let visible = false,
   raf = 0,
   last = 0,
@@ -27,42 +29,40 @@ let intersection: IntersectionObserver, resize: ResizeObserver;
 function place() {
   if (!track.value || !distance) return;
   position = ((position % distance) + distance) % distance;
-  const left = (position + props.offset + 47) % distance;
+  const left = (((position + phase()) % distance) + distance) % distance;
   track.value.style.transform = "translate3d(" + -left + "px,0,0)";
 }
 function measure() {
-  const children = track.value?.children;
-  const first = children?.[0] as HTMLElement,
-    second = children?.[1] as HTMLElement;
-  if (first && second) {
-    step = second.offsetLeft - first.offsetLeft;
-    distance = step * list.value.length;
-    place();
-  }
+  const first = track.value?.children[0];
+  const repeat = track.value?.children[props.items.length];
+  if (!first || !repeat || !props.items.length) return;
+  // Measure a complete loop to keep fractional card widths from accumulating a seam.
+  const loop = repeat.getBoundingClientRect().left - first.getBoundingClientRect().left;
+  if (!loop) return;
+  if (distance) position *= loop / distance;
+  distance = loop;
+  step = distance / props.items.length;
+  place();
 }
 function run() {
   if (raf || !visible || document.hidden || pointer !== null) return;
-  if ((playing.value && !hover.value && performance.now() > touched) || Math.abs(coast) > 0.05)
+  if ((motion.value && !hover.value && !focused.value) || Math.abs(coast) > 0.05)
     raf = requestAnimationFrame(tick);
-  else if (playing.value && !hover.value) raf = requestAnimationFrame(tick);
 }
 function tick(now: number) {
   raf = 0;
   if (!visible || document.hidden || pointer !== null) return;
   const delta = Math.min(40, now - last);
   last = now;
-  if (playing.value && !hover.value && now > touched) position += delta * 0.043;
+  if (motion.value && !hover.value && !focused.value && now > touched)
+    position += (delta * speed.value) / 1000;
   position += coast;
   coast *= 0.89;
   place();
   run();
 }
-function pause(value: boolean) {
-  playing.value = value;
-  run();
-}
 function start(e: PointerEvent) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || pointer !== null) return;
   drag = false;
   origin = previous = e.clientX;
   pointer = e.pointerId;
@@ -85,15 +85,6 @@ function release(e: PointerEvent) {
   touched = performance.now() + 700;
   run();
 }
-function advance(by: number) {
-  touched = performance.now() + 1200;
-  if (motion.value) coast = step * by * 0.11;
-  else {
-    position += step * by;
-    place();
-  }
-  run();
-}
 function wheel(e: WheelEvent) {
   if (!e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
   e.preventDefault();
@@ -103,10 +94,13 @@ function wheel(e: WheelEvent) {
 }
 watch(() => props.offset, place);
 watch(motion, (on) => {
-  coast = 0;
-  pause(on);
+  if (!on) coast = 0;
+  run();
 });
-watch(list, () => nextTick(measure));
+watch(
+  () => props.items,
+  () => nextTick(measure),
+);
 onMounted(() => {
   intersection = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
@@ -131,9 +125,11 @@ onBeforeUnmount(() => {
   <div
     ref="reel"
     class="roll"
-    aria-label="市集胶片预览"
-    @mouseenter="hover = true"
-    @mouseleave="
+    :class="{ reverse }"
+    role="group"
+    :aria-label="reverse ? '市集胶片 B 卷' : '市集胶片 A 卷'"
+    @pointerenter="hover = $event.pointerType === 'mouse'"
+    @pointerleave="
       hover = false;
       run();
     "
@@ -142,6 +138,10 @@ onBeforeUnmount(() => {
     <div
       class="roll-track"
       ref="track"
+      @focusout="
+        focused = false;
+        run();
+      "
       @pointerdown="start"
       @pointermove="move"
       @pointerup="release"
@@ -150,8 +150,9 @@ onBeforeUnmount(() => {
     >
       <template v-for="n in passes" :key="n">
         <button
-          v-for="(p, i) in list"
+          v-for="(p, i) in items"
           :key="p.id"
+          :class="{ alternate: i % 2 === 1 }"
           :style="{ background: colors[p.image] || '#ebe4df' }"
           :tabindex="n === 1 ? 0 : -1"
           :aria-label="'查看' + p.name"
@@ -163,8 +164,8 @@ onBeforeUnmount(() => {
           @focus="
             (e) => {
               if ((e.target as HTMLElement).matches(':focus-visible')) {
-                pause(false);
-                position = i * step - props.offset - 47;
+                focused = true;
+                position = i * step - phase();
                 place();
               }
             }
@@ -176,16 +177,10 @@ onBeforeUnmount(() => {
             :src="photo(p.image)"
             :class="{ real: !objects.includes(p.image) }"
             alt=""
-          /><b>{{ String(i + 1).padStart(2, "0") }}A</b><span>{{ p.name }}</span>
+          /><b>{{ String(i + 1).padStart(2, "0") }}{{ reverse ? "B" : "A" }}</b
+          ><span>{{ p.name }}</span>
         </button>
       </template>
-    </div>
-    <div class="transport">
-      <button aria-label="上一格胶片" @click="advance(-1)"><ChevronLeft /></button>
-      <button :aria-label="playing ? '暂停胶片' : '播放胶片'" @click="pause(!playing)">
-        <component :is="playing ? Pause : Play" fill="currentColor" />
-      </button>
-      <button aria-label="下一格胶片" @click="advance(1)"><ChevronRight /></button>
     </div>
   </div>
 </template>
@@ -217,43 +212,5 @@ onBeforeUnmount(() => {
 }
 .roll-track button:is(:hover, :focus-visible) span {
   transform: none;
-}
-.transport {
-  position: absolute;
-  right: 10px;
-  bottom: 21px;
-  display: flex;
-  background: #181815ea;
-  color: white;
-  border-radius: 5px;
-  z-index: 3;
-  overflow: hidden;
-}
-.transport button {
-  width: 32px;
-  height: 32px;
-  background: transparent;
-  color: white;
-  display: grid;
-  place-items: center;
-}
-.transport svg {
-  width: 15px;
-  height: 15px;
-}
-.transport button:is(:hover, :focus-visible, :active) {
-  background: #ba3a12;
-  color: white;
-  outline-offset: -3px;
-}
-@media (max-width: 720px) {
-  .transport {
-    right: 4px;
-    bottom: 14px;
-  }
-  .transport button {
-    width: 29px;
-    height: 27px;
-  }
 }
 </style>

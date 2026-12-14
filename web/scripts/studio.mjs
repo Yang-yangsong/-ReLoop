@@ -61,13 +61,21 @@ try {
     await page.waitForTimeout(1000);
     await save("split");
     await page.getByText("合上镜头", { exact: true }).click();
-    await page.evaluate(() =>
-      window.scrollTo(0, document.querySelector(".story").offsetTop + innerHeight * 0.35),
-    );
+    await page.evaluate(() => {
+      const story = document.querySelector(".story");
+      const travel = story.offsetHeight - story.querySelector(".pin").offsetHeight;
+      window.scrollTo(0, story.offsetTop + travel * 0.95);
+    });
     await page.locator(".frame.split").waitFor();
     await page.waitForTimeout(500);
     await save("scroll");
     assert(Math.abs((await page.locator(".frame").boundingBox()).y) < 5);
+    await page.evaluate(() => window.scrollBy(0, 140));
+    const frame = await page.locator(".frame").boundingBox();
+    const upper = await page.locator(".roll").first().boundingBox();
+    const lower = await page.locator(".roll.reverse").boundingBox();
+    assert(upper.y > frame.y + frame.height, "film must not cover the exhibit controls");
+    assert(lower.y > upper.y + upper.height && lower.height < upper.height);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(600);
     await page.getByLabel("下一件").click();

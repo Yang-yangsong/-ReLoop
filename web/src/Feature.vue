@@ -30,6 +30,10 @@ const slides = computed(() =>
     .map((key) => props.items.find((i) => i.image === key))
     .filter((i): i is Item => !!i),
 );
+const rolls = computed(() => {
+  const middle = Math.ceil(props.items.length / 2);
+  return [props.items.slice(0, middle), props.items.slice(middle)].filter((row) => row.length);
+});
 const travel = ref(0);
 const at = ref(0);
 function showFromHash() {
@@ -458,7 +462,14 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </section>
-      <Reel v-if="items.length" :items="items" :offset="travel" @detail="(p) => emit('detail', p)" />
+      <Reel
+        v-for="(row, i) in rolls"
+        :key="i"
+        :items="row"
+        :reverse="i === 1"
+        :offset="travel"
+        @detail="(p) => emit('detail', p)"
+      />
     </div>
   </div>
   <Teleport to="body"
