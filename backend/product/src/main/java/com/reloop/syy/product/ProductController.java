@@ -44,6 +44,29 @@ class ProductController {
     );
   }
 
+  record MarketPage(List<ProductMapper.Product> items, boolean hasMore) {}
+
+  @GetMapping("/productssyy/page")
+  @Operation(summary = "在售市集分页，额外读取一条判断是否还有下一页")
+  public Api<MarketPage> page(
+    @RequestParam(required = false) Long categoryId,
+    @RequestParam(required = false) String q,
+    @RequestParam(defaultValue = "new") String sort,
+    @RequestParam(defaultValue = "1") int page,
+    @RequestParam(defaultValue = "12") int size
+  ) {
+    require(page >= 1 && page <= 100000 && size > 0 && size <= 60, 400, "分页参数无效");
+    require(List.of("new", "low", "high").contains(sort), 400, "排序参数无效");
+    var rows = db.list("ON_SALE", null, categoryId, q, null, null, sort, size + 1, (page - 1) * size);
+    return ok(new MarketPage(rows.subList(0, Math.min(rows.size(), size)), rows.size() > size));
+  }
+
+  @GetMapping("/productssyy/showcase")
+  @Operation(summary = "每种示意图选取一件在售商品，用于首页模型、场景和胶片")
+  public Api<List<ProductMapper.Product>> showcase() {
+    return ok(db.showcase());
+  }
+
   @GetMapping("/productssyy/{id}")
   @Operation(summary = "查询商品详情")
   public Api<ProductMapper.Product> detail(@PathVariable long id) {

@@ -224,7 +224,7 @@ function key(e: KeyboardEvent) {
 .plate-label span,
 .meta span,
 .paging i {
-  opacity: 0.45;
+  opacity: 0.8;
 }
 .scale-ring {
   position: absolute;

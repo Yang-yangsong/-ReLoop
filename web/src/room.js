@@ -181,6 +181,7 @@ export function createRoom(canvas) {
   }
   const lamp = model("lamp");
   wall.add(lamp);
+  lamp.userData.hideCord();
   lamp.scale.setScalar(0.87);
   lamp.position.set(2.7, 1.25, -0.78);
   lamp.rotation.set(0, 0, 0);
@@ -231,6 +232,7 @@ export function createRoom(canvas) {
     [-0.47, 0.74, 0.57],
     [2.56, 0.82, 1.27],
     [-3.06, 1.18, 1.28],
+    [3.57, 1.28, -0.105],
   ].map((v) => new T.Vector3(...v));
   function paint(angle, tilt, light, spin, running) {
     view.position.set(14 * Math.sin(angle), 7.2 + tilt, 14 * Math.cos(angle));

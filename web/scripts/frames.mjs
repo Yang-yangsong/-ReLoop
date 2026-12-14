@@ -10,9 +10,13 @@ try {
     ["camera", "camera", 48, 0],
     ["open", "camera", 48, 1],
     ["split", "camera", 18, 2],
-    ["film", "film", 36, 0],
-    ["lens", "lens", 36, 0],
+    ...["film", "lens", "lamp", "books", "phones", "cassette", "vinyl"].flatMap((kind) => [
+      [kind, kind, 36, 0],
+      [kind + "-open", kind, 36, 1],
+      ...(kind === "lamp" ? [] : [[kind + "-split", kind, kind === "books" ? 36 : 18, 2]]),
+    ]),
   ]) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(key)) continue;
     await page.evaluate(async (kind) => {
       const { studio } = await import("/src/studio.js");
       window.frameCanvas = document.createElement("canvas");

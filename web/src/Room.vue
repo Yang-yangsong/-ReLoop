@@ -2,11 +2,12 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { Sun, Moon, Disc3, ArrowUpRight, Plus, Rotate3d } from "lucide-vue-next";
 import { price, photo, type Item } from "./api";
+import { night, toggleNight } from "./theme";
+import PullCord from "./PullCord.vue";
 import { motion } from "./motion";
 const props = defineProps<{ items: Item[] }>();
 defineEmits<{ detail: [Item] }>();
 const live = ref(false),
-  night = ref(true),
   running = ref(motion.value),
   stage = ref<HTMLElement>(),
   canvas = ref<HTMLCanvasElement>();
@@ -20,6 +21,7 @@ const points = ref([
   [44, 62],
   [68, 69],
   [21, 57],
+  [80.73, 58.72],
 ]);
 let observer: IntersectionObserver, scene: ReturnType<(typeof import("./room.js"))["createRoom"]> | undefined;
 let visible = false,
@@ -130,7 +132,7 @@ onBeforeUnmount(() => {
       <h2>{{ night ? "熄灯前的" : "早八前的" }}<br />一平方米<span>。</span></h2>
       <p>{{ night ? "打开一盏暖灯，给今天留一面唱片。" : "拉开窗帘，收好书和随行杯。" }}</p>
       <div class="switches">
-        <button @click="night = !night">
+        <button @click="toggleNight">
           <component :is="night ? Sun : Moon" :size="16" />{{ night ? "切到白天" : "切到夜晚" }}
         </button>
         <button v-if="live" @click="running = !running">
@@ -179,6 +181,7 @@ onBeforeUnmount(() => {
           <Plus :size="16" />
         </button>
       </template>
+      <PullCord compact :style="{ left: points[4][0] + '%', top: points[4][1] + '%' }" />
       <span class="hint"
         ><Rotate3d v-if="live" :size="16" />{{ live ? "拖动转动视角 · " : "" }}点击 + 选物</span
       >

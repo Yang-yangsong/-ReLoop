@@ -10,7 +10,9 @@ try {
   page.on("pageerror", (e) => console.log(e.message));
   await page.goto("http://127.0.0.1:5173/");
   mkdirSync("public/objects", { recursive: true });
-  for (const kind of ["camera", "film", "lens", "phones", "bag", "books", "cup", "ball", "vinyl", "lamp"]) {
+  const kinds = await page.evaluate(async () => (await import("/src/api.ts")).objects);
+  for (const kind of kinds) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(kind)) continue;
     const data = await page.evaluate(async (kind) => {
       const { studio } = await import("/src/studio.js");
       const canvas = document.createElement("canvas");

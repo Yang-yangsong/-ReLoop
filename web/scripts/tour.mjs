@@ -17,7 +17,10 @@ try {
     await section.getByText("停转唱片").waitFor();
     await p.waitForTimeout(600);
     await section.screenshot({ path: "../.runtime/room" + width + ".jpg", quality: 86 });
+    await section.getByText("切到夜晚").click();
+    await p.locator("html.night:not(.switching-light)").waitFor();
     await section.getByText("切到白天").click();
+    await p.locator("html:not(.night):not(.switching-light)").waitFor();
     await section.getByText("停转唱片").click();
     await section.getByLabel(/选中黑胶/).click();
     await section.locator(".pick").click();

@@ -71,6 +71,22 @@ export const colors: Record<string, string> = {
   books: "#efe4d2",
   lamp: "#ebe5d9",
   vinyl: "#ece1db",
+  binoculars: "#dde4e5",
+  pencils: "#eee6d7",
+  tote: "#e7e4d6",
+  instant: "#d8e6df",
+  mouse: "#e0e6dc",
+  skate: "#e5ddd5",
+  speaker: "#eadfcf",
+  notebook: "#dfe1ec",
+  cap: "#e3e5d6",
+  console: "#ede2cd",
+  mug: "#efdfd8",
+  clock: "#f0e2d8",
+  racket: "#dce6e5",
+  radio: "#dbe3eb",
+  keyboard: "#e6e1d8",
+  cassette: "#eadfd6",
 };
 export const objects = Object.keys(colors);
 export const photo = (key: string) =>

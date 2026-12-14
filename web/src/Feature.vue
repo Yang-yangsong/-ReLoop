@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { night, toggleNight } from "./theme";
+import PullCord from "./PullCord.vue";
+import { exhibits } from "./exhibits";
 import Opening from "./Opening.vue";
 import { Clapperboard } from "lucide-vue-next";
 import Reel from "./Reel.vue";
@@ -16,18 +19,32 @@ import {
   Rotate3d,
   ScanLine,
   Layers3,
+  Lightbulb,
   RotateCcw,
 } from "lucide-vue-next";
 import { type Item, photo, price } from "./api";
 const props = defineProps<{ items: Item[] }>();
 const emit = defineEmits<{ detail: [Item]; browse: [] }>();
 const slides = computed(() =>
-  ["camera", "film", "lens"]
+  Object.keys(exhibits)
     .map((key) => props.items.find((i) => i.image === key))
     .filter((i): i is Item => !!i),
 );
 const travel = ref(0);
 const at = ref(0);
+function showFromHash() {
+  const index = slides.value.findIndex((p) => p.image === location.hash.slice(1));
+  if (index < 0) return;
+  at.value = index;
+  scrollProgress = 0;
+  reset();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+const stopInitial = watch(slides, (available) => {
+  if (!available.length) return;
+  showFromHash();
+  stopInitial();
+});
 const active = computed(() => slides.value[at.value % slides.value.length]);
 const object = computed(() => active.value?.image || "camera");
 const frameRef = ref<HTMLElement>(),
@@ -37,11 +54,12 @@ const live = ref(false),
   shot = ref(false),
   split = ref(false);
 const isCamera = computed(() => object.value === "camera");
-const names: Record<string, string> = {
-  camera: "T–35  /  RANGEFINDER",
-  film: "ISO 400  /  COLOR NEGATIVE",
-  lens: "50 MM  /  PRIME LENS",
-};
+const isLamp = computed(() => object.value === "lamp");
+const issue = computed(() => exhibits[object.value as keyof typeof exhibits] || exhibits.camera);
+const opened = computed(() => (isLamp.value ? night.value : split.value));
+watch(night, () => {
+  if (isLamp.value) apply(Number(night.value));
+});
 let studio: ReturnType<(typeof import("./studio.js"))["studio"]> | undefined;
 let observer: IntersectionObserver,
   visible = false,
@@ -78,6 +96,7 @@ function endIntro() {
   demonstrate();
 }
 defineExpose({ playIntro });
+let lastFrame = 0;
 let welcome = 0,
   hasWelcomed = false;
 function demonstrate() {
@@ -93,6 +112,7 @@ function clamp(n: number) {
 }
 function update() {
   raf = 0;
+  const now = performance.now();
   if (!studio || !visible || document.hidden) return;
   if (!motion.value) {
     velocity = tx = ty = 0;
@@ -108,10 +128,13 @@ function update() {
   }
   turn += (angle + tx - turn) * 0.155;
   tilt += (ty - tilt) * 0.135;
-  opening += (progress - opening) * 0.132;
+  const dt = Math.min(50, now - lastFrame || 16);
+  lastFrame = now;
+  opening += (progress - opening) * (1 - Math.exp(-dt / (object.value === "books" ? 385 : 157)));
+  if (Math.abs(progress - opening) < 0.001) opening = progress;
   power += ((shot.value ? 1 : 0) - power) * 0.32;
   const elapsed = welcome ? (performance.now() - welcome) / 1850 : 1;
-  const sweep = elapsed < 1 ? Math.sin(Math.PI * elapsed) ** 2 : 0;
+  const sweep = !isLamp.value && elapsed < 1 ? Math.sin(Math.PI * elapsed) ** 2 : 0;
   studio.draw(turn + sweep * 0.93, tilt + sweep * 0.14, opening, power);
   if (elapsed < 1) draw();
   if (
@@ -128,6 +151,7 @@ function draw() {
   if (!raf && visible) raf = requestAnimationFrame(update);
 }
 function hover(e: PointerEvent) {
+  if (isLamp.value && anchor === null) return;
   if (!frameRef.value || !live.value) return;
   if (!motion.value && anchor === null) return;
   const rect = frameRef.value.getBoundingClientRect();
@@ -171,7 +195,7 @@ function release(e: PointerEvent) {
       0.5 + (dx * Math.cos(r) - dy * Math.sin(r)) / size,
       0.5 + (dy * Math.cos(r) + dx * Math.sin(r)) / size,
     );
-    if (hit === "lens") flip();
+    if (!isCamera.value || hit === "lens") flip();
     else if (hit === "shutter") shoot();
   }
   end();
@@ -184,14 +208,14 @@ function end() {
 }
 function apply(t: number) {
   welcome = 0;
-  progress = isCamera.value ? t : 0;
+  progress = isLamp.value ? Number(night.value) : t;
   travel.value = Math.round(285 * progress);
   split.value = progress > 0.45;
   frameRef.value?.style.setProperty("--open", String(progress));
   draw();
 }
 function scroll() {
-  if (!motion.value || !story.value || !frameRef.value || !live.value || !isCamera.value) return;
+  if (!motion.value || !story.value || !frameRef.value || !live.value || isLamp.value) return;
   const r = story.value.getBoundingClientRect();
   const range = r.height - (frameRef.value.parentElement?.offsetHeight || 0);
   const ratio = clamp(-r.top / Math.max(1, range));
@@ -200,8 +224,13 @@ function scroll() {
 
   apply(clamp((ratio - 0.04) / 0.84));
 }
-function flip() {
-  if (!isCamera.value || !live.value) return;
+function flip(event?: Event) {
+  if (isLamp.value) {
+    const source = event?.currentTarget;
+    toggleNight(source instanceof HTMLElement ? source : canvas.value);
+    return;
+  }
+  if (!live.value) return;
   velocity = 0;
   angle = tx = ty = 0;
 
@@ -239,9 +268,11 @@ async function load(forceFrames = false) {
   live.value = false;
   studio?.dispose();
   studio = undefined;
+  renderer.value = "loading";
   turn = tilt = opening = scrollProgress = 0;
   reset();
-  if (disposed || !visible || !canvas.value) return;
+  await nextTick();
+  if (disposed || ticket !== serial || !visible || !canvas.value) return;
   let next: Awaited<ReturnType<typeof turntable>> | ReturnType<(typeof import("./studio.js"))["studio"]>;
   let mode = "webgl";
   try {
@@ -263,7 +294,7 @@ async function load(forceFrames = false) {
     mode = "frames";
     renderer.value = mode;
     await nextTick();
-    if (!canvas.value) return;
+    if (disposed || ticket !== serial || !canvas.value) return;
     try {
       next = await turntable(canvas.value, object.value);
     } catch {
@@ -278,7 +309,7 @@ async function load(forceFrames = false) {
   studio = next;
   renderer.value = mode;
   live.value = true;
-  studio.draw();
+  studio.draw(0, 0, progress);
   await nextTick();
   scroll();
   if (!hasWelcomed && progress === 0) {
@@ -313,6 +344,11 @@ onMounted(() => {
   if (frameRef.value) observer.observe(frameRef.value);
   window.addEventListener("scroll", scroll, { passive: true });
   window.addEventListener("resize", scroll);
+  window.addEventListener("hashchange", showFromHash);
+  if (slides.value.length) {
+    stopInitial();
+    showFromHash();
+  }
 });
 onBeforeUnmount(() => {
   disposed = true;
@@ -323,41 +359,38 @@ onBeforeUnmount(() => {
   studio?.dispose();
   window.removeEventListener("scroll", scroll);
   window.removeEventListener("resize", scroll);
+  window.removeEventListener("hashchange", showFromHash);
 });
 </script>
 <template>
-  <div ref="story" class="story" :class="{ extended: motion && live && isCamera }" :data-renderer="renderer">
+  <div
+    ref="story"
+    class="story"
+    :class="{ extended: motion && !isLamp && renderer !== 'failed' }"
+    :data-renderer="renderer"
+  >
     <div class="pin">
       <section
         ref="frameRef"
         class="frame"
-        :class="[object, { split, shot }]"
+        :class="[object, { split: opened, shot }]"
         @pointermove="hover"
         @pointerleave="end"
-        aria-label="影像专题"
+        :aria-label="issue[0]"
       >
         <Transition name="exit-reel"><Opening v-if="openingVisible" @end="endIntro" /></Transition>
         <div class="view-corners" aria-hidden="true"><i /><i /><i /><i /></div>
         <div class="intro">
-          <div class="kicker"><span /> 校园二手市集 <em /> 影像特辑</div>
+          <div class="kicker"><span /> 校园二手市集 <em /> {{ issue[0] }}</div>
           <div class="titles">
-            <h1>下一幕，<br />由你接手<span>。</span></h1>
-            <h1 aria-hidden="true">拆开看，<br />还有故事<span>。</span></h1>
+            <h1 :aria-hidden="opened">{{ issue[2] }}，<br />{{ issue[3] }}<span>。</span></h1>
+            <h1 :aria-hidden="!opened">{{ issue[5] }}，<br />{{ issue[6] }}<span>。</span></h1>
           </div>
-          <p v-if="!split">
-            {{
-              object === "film"
-                ? "装进三十六次，值得记住的瞬间。"
-                : object === "lens"
-                  ? "一支定焦，练习用脚步取景。"
-                  : "上一位同学的旧相机，你的第一部短片。"
-            }}
-          </p>
-          <p v-else>从镜片到光圈，拖动查看每一层。</p>
+          <p>{{ opened ? issue[7] : issue[4] }}</p>
           <div class="start-actions">
             <button class="trigger" @click="shoot"><Aperture :size="22" />按下快门<span />进入市集</button>
-            <button v-if="live && isCamera" class="dissect" @click="flip">
-              <Layers3 :size="17" />{{ split ? "合上镜头" : "拆解镜头" }}
+            <button v-if="live || isLamp" class="dissect" :aria-pressed="opened" @click="flip">
+              <component :is="isLamp ? Lightbulb : Layers3" :size="17" />{{ opened ? issue[9] : issue[8] }}
             </button>
           </div>
         </div>
@@ -366,12 +399,13 @@ onBeforeUnmount(() => {
           <div class="dial"><i v-for="i in 72" :key="i" :style="{ '--n': i }" /></div>
           <div
             class="instrument"
-            :title="live && isCamera ? '点击镜头拆解，横向拖动旋转' : undefined"
+            :title="live ? (opened ? issue[9] : issue[8]) + ' · 横向拖动旋转' : undefined"
             :key="object"
             :class="{ live }"
             :tabindex="live ? 0 : undefined"
             role="group"
-            aria-label="拖动或用左右键旋转商品，按回车键进入市集"
+            :aria-label="'左右键旋转，空格' + (opened ? issue[9] : issue[8]) + '，回车进入市集'"
+            @keydown.space.prevent="flip"
             @keydown.left.prevent="rotate(-0.35)"
             @keydown.right.prevent="rotate(0.35)"
             @keydown.enter="shoot"
@@ -393,12 +427,15 @@ onBeforeUnmount(() => {
               :class="{ hidden: !live }"
               aria-hidden="true"
             />
+            <PullCord v-if="isLamp && live" />
           </div>
           <div class="model-tools" v-if="live">
             <button @click="rotate(1.4)" aria-label="旋转模型"><Rotate3d :size="17" />拖动旋转</button>
             <button @click="reset" aria-label="复位"><RotateCcw :size="15" /></button>
           </div>
-          <div class="part" v-if="split"><span />01 / OPTICS</div>
+          <div class="part" v-if="opened">
+            <span />{{ String((at % slides.length) + 1).padStart(2, "0") }} / {{ issue[10] }}
+          </div>
         </div>
         <button class="watch-intro" @click="playIntro"><Clapperboard :size="15" /> 重播片头</button>
         <button class="edition motion-toggle" :aria-pressed="motion" @click="toggleMotion">
@@ -410,7 +447,7 @@ onBeforeUnmount(() => {
           <button class="down" @click="emit('browse')"><ArrowDown :size="17" /><span>下滑探索</span></button>
           <button class="ticket" v-if="active" @click="emit('detail', active)">
             <span
-              >{{ active.name }}<small>{{ names[object] }}</small></span
+              >{{ active.name }}<small>{{ issue[1] }}</small></span
             >
             <strong>{{ price(active.price) }}</strong><ArrowUpRight :size="18" />
           </button>

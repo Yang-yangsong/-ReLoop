@@ -7,7 +7,7 @@ const props = defineProps<{ items: Item[]; offset: number }>();
 const emit = defineEmits<{ detail: [Item] }>();
 const reel = ref<HTMLElement>(),
   track = ref<HTMLElement>();
-const list = computed(() => props.items.slice(0, 20));
+const list = computed(() => props.items);
 const passes = computed(() => Math.ceil(15 / Math.max(1, list.value.length)) + 1);
 const playing = ref(motion.value);
 const hover = ref(false);
@@ -171,6 +171,7 @@ onBeforeUnmount(() => {
           "
         >
           <img
+            loading="lazy"
             draggable="false"
             :src="photo(p.image)"
             :class="{ real: !objects.includes(p.image) }"
@@ -240,8 +241,10 @@ onBeforeUnmount(() => {
   width: 15px;
   height: 15px;
 }
-.transport button:hover {
-  background: var(--orange);
+.transport button:is(:hover, :focus-visible, :active) {
+  background: #ba3a12;
+  color: white;
+  outline-offset: -3px;
 }
 @media (max-width: 720px) {
   .transport {

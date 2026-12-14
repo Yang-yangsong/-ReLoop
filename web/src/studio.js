@@ -1,4 +1,6 @@
+import { folio } from "./folio.js";
 import * as T from "three";
+import { collection } from "./collection.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -304,7 +306,22 @@ export function model(kind) {
     cylinder(steel, 0, 1.508, 0, 0.221, 0.018, true);
     cylinder(black, 0, 1.52, 0, 0.172, 0.025, true);
     box(black, -0.86, -0.16, -0.04, 0.36, 2.28, 0.25);
-    box(0x623a24, -1.14, -0.15, -0.036, 0.33, 2.1, 0.023);
+    const strip = new T.Group();
+    group.add(strip);
+    strip.position.set(-1.03, -0.15, -0.036);
+    strip.add(box(0x533021, -1.445, 0, 0, 2.89, 2.1, 0.023, 0.01));
+    for (let i = 0; i < 3; i++) {
+      const x = -0.5 - i * 0.944;
+      strip.add(box([0xb16235, 0x875442, 0xa9704b][i], x, 0, 0.018, 0.874, 1.54, 0.01));
+      strip.add(label("0" + (i + 1), "#ffdaad", x, -0.825, 0.036, 0.68, 0.125));
+      for (let j = 0; j < 5; j++)
+        for (const sign of [-1, 1])
+          strip.add(box(0xe8dfc7, x + 0.378 - j * 0.189, sign * 0.967, 0.021, 0.099, 0.092, 0.039, 0.012));
+    }
+    group.userData.focus = (t) => {
+      strip.scale.x = 0.095 + 0.905 * t;
+    };
+    group.userData.focus(0);
     group.rotation.set(0.32, 0.19, -0.225);
   } else if (kind === "lens") {
     for (const [r, y, h, c] of [
@@ -337,41 +354,142 @@ export function model(kind) {
     put(new T.SphereGeometry(0.8, 64, 48), mat(0x243749, 0.68, 0.09), 0, 1.036, 0).scale.y = 0.21;
     cylinder(mat(0x081723, 0.7, 0.15), 0, 1.188, 0, 0.36, 0.027, true);
     label("50 / 1.8", "#f2ecdd", 0, -0.44, 1.352, 1.3, 0.24);
+    const barrel = group.children.map((m) => [m, m.position.y]);
+    group.userData.focus = (t) => {
+      for (const [m, y] of barrel)
+        m.position.y =
+          y +
+          t *
+            (y < -0.9
+              ? -1.16
+              : y < -0.53
+                ? -0.74
+                : y < -0.22
+                  ? -0.44
+                  : y < 0
+                    ? -0.18
+                    : y < 0.24
+                      ? 0.18
+                      : y < 0.84
+                        ? 0.45
+                        : y < 1.05
+                          ? 0.85
+                          : 1.31);
+    };
     group.rotation.set(0.65, -0.19, -0.295);
   } else if (kind === "phones") {
-    for (let i = 0; i < 2; i++) {
-      const a = Array.from({ length: 17 }, (_, j) => [
-        1.33 * Math.cos((j * pi) / 16),
-        0.03 + 1.64 * Math.sin((j * pi) / 16),
-        i ? 0.11 : -0.11,
-      ]);
-      tube(i ? orange : 0xd94b18, a, 0.155);
+    const tan = mat(0xd55322, 0.32, 0.31),
+      copper = mat(0xc34717, 0.7, 0.29),
+      charcoal = mat(0x272623, 0.07, 0.79);
+    // A padded headband with a flat spring-steel core and telescopic extensions.
+    function arch(c, r, start, end, depth, thickness) {
+      const arc = new T.Shape();
+      arc.absarc(0, 0, r, start, end, false);
+      arc.absarc(0, 0, r - thickness, end, start, true);
+      arc.closePath();
+      const band = put(
+        new T.ExtrudeGeometry(arc, {
+          depth,
+          bevelEnabled: true,
+          bevelThickness: 0.042,
+          bevelSize: 0.041,
+          bevelSegments: 5,
+          curveSegments: 52,
+        }),
+        c,
+        0,
+        0.29,
+        -depth / 2,
+      );
+      band.scale.y = 1.055;
     }
+    arch(steel, 1.381, -0.06, pi + 0.06, 0.196, 0.047);
+    arch(tan, 1.445, 0.196, pi - 0.196, 0.363, 0.106);
+    arch(charcoal, 1.332, 0.35, pi - 0.35, 0.347, 0.134);
+    const parts = [];
     for (const s of [-1, 1]) {
       const cup = new T.Group();
       group.add(cup);
-      for (const [c, x, w] of [
-        [0xac3810, 0, 0.48],
-        [orange, 0.12, 0.46],
-        [0xfc783c, 0.31, 0.34],
-        [0xed5a20, -0.26, 0.18],
-      ]) {
-        const m = box(c, x * s, 0, 0, w, 1.51, 1.16, 0.25);
-        cup.add(m);
+      cup.position.set(1.195 * s, -0.612, 0);
+      cup.rotation.z = -s * 0.19;
+      cup.rotation.y = s < 0 ? 0.12 : -0.12;
+      const layer = (piece, x, offset) => {
+        cup.add(piece);
+        piece.position.x = s * x;
+        parts.push([piece, s * x, s * offset]);
+        return piece;
+      };
+      function disc(c, x, r, depth, d) {
+        const m = layer(cylinder(c, 0, 0, 0, r, depth), x, d);
+        m.rotation.set(0, 0, pi / 2);
+        m.scale.x = 1.145;
+        return m;
       }
-      const pad = ring(0x8d3015, -s * 0.4, 0, 0, 0.49, 0.158);
-      pad.rotation.y = pi / 2;
-      pad.scale.y = 1.25;
-      cup.add(pad);
-      cup.rotation.z = -s * 0.28;
-      cup.position.set(s * 1.04, -0.66, 0);
-      box(steel, s * 1.32, 0.045, 0, 0.16, 0.74, 0.3, 0.055);
+      function trim(c, x, r, t, d) {
+        const m = layer(ring(c, 0, 0, 0, r, t), x, d);
+        m.rotation.y = pi / 2;
+        m.scale.y = 1.145;
+        return m;
+      }
+      disc(black, 0.028, 0.675, 0.165, 0.22);
+      disc(steel, 0.14, 0.69, 0.104, 0.516);
+      trim(copper, 0.185, 0.671, 0.031, 0.516);
+      disc(tan, 0.255, 0.685, 0.156, 0.83);
+      const shell = layer(put(new T.SphereGeometry(0.678, 64, 40), tan, 0, 0, 0), 0.314, 0.83);
+      shell.scale.set(0.225, 1.145, 1);
+      trim(copper, 0.496, 0.381, 0.012, 0.83);
+      trim(steel, 0.508, 0.335, 0.01, 0.83);
+      const badge = layer(
+        label("T / T", "#ffefd0", 0, 0, 0, 0.696, 0.168, "italic 900 100px Arial"),
+        0.544,
+        0.83,
+      );
+      badge.rotation.y = (s * pi) / 2;
+      disc(dark, -0.064, 0.619, 0.03, 0.112);
+      disc(steel, -0.089, 0.46, 0.026, -0.12);
+      disc(charcoal, -0.11, 0.39, 0.025, -0.12);
+      for (let j = 0; j < 7; j++) trim(steel, -0.129, 0.07 + j * 0.047, 0.008, -0.12);
+      disc(copper, -0.143, 0.126, 0.036, -0.12);
+      disc(rubber, -0.159, 0.552, 0.029, -0.348);
+      for (let j = -6; j <= 6; j++) {
+        layer(
+          box(0x494843, 0, j * 0.078, 0, 0.014, 0.02, Math.sqrt(0.31 - j * j * 0.005) * 1.7, 0.006),
+          -0.18,
+          -0.348,
+        );
+      }
+      trim(charcoal, -0.331, 0.536, 0.182, -0.701);
+      trim(black, -0.432, 0.664, 0.008, -0.701);
+      trim(black, -0.456, 0.414, 0.008, -0.701);
+      for (const z of [-1, 1]) {
+        const fork = tube(
+          steel,
+          [
+            [0, 0.825, 0],
+            [0, 0.763, 0.398 * z],
+            [0, 0.453, 0.687 * z],
+            [0, 0.05, 0.734 * z],
+          ],
+          0.046,
+        );
+        layer(fork, 0.071, 0.22);
+        layer(cylinder(dark, 0, 0.051, 0.72 * z, 0.105, 0.14), 0.072, 0.22);
+        layer(cylinder(steel, 0, 0.051, 0.802 * z, 0.065, 0.038), 0.072, 0.22);
+      }
+      box(dark, s * 1.353, 0.38, 0, 0.167, 0.28, 0.344, 0.066);
+      box(tan, s * 1.355, 0.504, 0, 0.185, 0.094, 0.375, 0.037);
+      for (let k = 0; k < 3; k++) box(black, s * 1.354, 0.151 + k * 0.038, 0, 0.065, 0.012, 0.213, 0.006);
     }
-    group.rotation.set(0.1, -0.61, -0.23);
+    group.userData.focus = (t) => {
+      for (const [m, x, d] of parts) m.position.x = x + d * t;
+    };
+    group.rotation.set(0.19, -0.667, -0.19);
   } else if (kind === "books") {
-    for (let i = 0; i < 3; i++) {
+    const stack = new T.Group();
+    group.add(stack);
+    for (let i = 0; i < 2; i++) {
       const b = new T.Group();
-      group.add(b);
+      stack.add(b);
       const c = [0x224546, 0xf48540, 0xffe9ba][i];
       b.add(box(0xfff7e9, 0, 0, 0, 3, 0.4, 2.16, 0.035));
       for (const s of [-1, 1]) b.add(box(c, 0, s * 0.225, 0, 3.08, 0.054, 2.3, 0.022));
@@ -389,12 +507,8 @@ export function model(kind) {
       );
       b.position.y = (i - 1) * 0.52;
       b.rotation.y = [0.12, -0.18, 0.05][i];
-      if (i === 2) {
-        const title = label("TYPE", "#27291e", 0, 0.256, 0.01, 2.95, 1.18, "900 132px Arial");
-        title.rotation.x = -pi / 2;
-        b.add(title);
-      }
     }
+    folio(group, stack, box, label);
     group.rotation.set(0.42, -0.32, 0.02);
   } else if (kind === "bag") {
     for (const s of [-1, 1])
@@ -433,10 +547,16 @@ export function model(kind) {
   } else if (kind === "lamp") {
     cylinder(white, 0, -1.34, 0, 0.84, 0.14, true, 0.97);
     cylinder(0xe0c698, 0, -0.51, 0, 0.24, 1.59, true, 0.63);
-    put(new T.SphereGeometry(1.53, 80, 48, 0, 2 * pi, 0, pi / 2), mat(0xffe9b9, 0.18, 0.26), 0, 0.08, 0);
+    const shade = put(
+      new T.SphereGeometry(1.53, 80, 48, 0, 2 * pi, 0, pi / 2),
+      mat(0xffe9b9, 0.18, 0.26),
+      0,
+      0.08,
+      0,
+    );
     ring(white, 0, 0.08, 0, 1.51, 0.042).rotation.x = pi / 2;
-    cylinder(white, 0, 0.08, 0, 1.49, 0.045, true);
-    tube(
+    const bottom = cylinder(white, 0, 0.08, 0, 1.49, 0.045, true);
+    const cord = tube(
       steel,
       [
         [0.84, 0.075, 0],
@@ -444,7 +564,18 @@ export function model(kind) {
       ],
       0.013,
     );
-    put(new T.SphereGeometry(0.077), orange, 0.84, -0.55, 0);
+    const knob = put(new T.SphereGeometry(0.077), orange, 0.84, -0.55, 0);
+    // Only static product images need the modeled cord. Interactive scenes have a draggable button.
+    group.userData.hideCord = () => {
+      cord.visible = knob.visible = false;
+    };
+    group.userData.focus = (t) => {
+      group.userData.hideCord();
+      shade.material.emissive.setHex(0xffbf54).multiplyScalar(t * 0.96);
+      bottom.material.emissive.setHex(0xffb737).multiplyScalar(t * 1.8);
+      shade.material.color.setHex(0xc7ac89);
+      shade.material.roughness = 0.42;
+    };
     group.rotation.set(0.13, 0.1, 0);
   } else if (kind === "ball") {
     put(new T.SphereGeometry(1.46, 64, 48), 0xcb5922, 0, 0, 0);
@@ -478,14 +609,49 @@ export function model(kind) {
       0.096,
     );
     group.rotation.set(0.23, -0.12, 0.19);
-  } else {
-    box(0xe5d7b4, -0.55, 0, -0.13, 2.88, 2.88, 0.08);
+  } else if (kind === "vinyl") {
+    const jacket = new T.Group(),
+      record = new T.Group();
+    group.add(jacket, record);
+    jacket.add(box(0xf2e5bc, -0.55, 0, -0.13, 2.88, 2.88, 0.08));
+    jacket.add(box(0xe15a2e, -0.55, 0, 0.132, 2.88, 2.88, 0.068));
+    jacket.add(label("SIDE A", "#fff2cc", -0.55, 0.957, 0.17, 2.5, 0.68, "italic 900 110px Arial"));
+    for (let i = 0; i < 8; i++)
+      jacket.add(box(0x213e44, -0.55, -1.22 + i * 0.211, 0.178, 2.88 - i * 0.242, 0.123, 0.015));
+    const startRecord = group.children.length;
     cylinder(black, 0.43, 0, 0, 1.47, 0.105);
     for (let i = 0; i < 38; i++) ring(dark, 0.43, 0, 0.053, 0.51 + i * 0.024, 0.009);
     cylinder(orange, 0.43, 0, 0.056, 0.485, 0.012);
     cylinder(white, 0.43, 0, 0.066, 0.055, 0.01);
     label("SIDE A", "#fcf9ec", 0.43, 0.18, 0.068, 0.67, 0.14);
+    for (const child of group.children.slice(startRecord)) {
+      child.position.x -= 0.43;
+      record.add(child);
+    }
+    group.userData.focus = (t) => {
+      record.position.x = 0.66 + 1.071 * t;
+      record.rotation.z = -t * pi * 2;
+      jacket.position.x = -0.12 - 1.014 * t;
+    };
+    group.userData.focus(0);
     group.rotation.set(0.18, -0.28, -0.09);
+  } else {
+    collection(kind, {
+      group,
+      put,
+      mat,
+      box,
+      cylinder,
+      ring,
+      tube,
+      label,
+      steel,
+      dark,
+      rubber,
+      white,
+      black,
+      orange,
+    });
   }
   return group;
 }
@@ -513,12 +679,29 @@ export function studio(canvas, kind, size) {
   const rot = object.rotation.clone();
   function draw(x = 0, y = 0, open = 0, snap = 0) {
     const t = kind === "camera" ? open : 0;
-    object.userData.focus?.(t);
+    object.userData.focus?.(open);
     object.rotation.set(rot.x + y - 0.105 * t, rot.y + x - 0.77 * t, rot.z * (1 - t) - 0.09 * t);
     object.scale.setScalar(1 - 0.325 * t + 0.075 * snap);
     // 重心跟随光轴，拆解后从任意方向观察都能让镜组留在画面内。
     const center = new T.Vector3(0, 0, 1.94 * t).applyEuler(object.rotation);
     object.position.set(-center.x * object.scale.x, -center.y * object.scale.y * 0.55, 0);
+    if (kind === "books") {
+      object.rotation.set(rot.x * (1 - open) + y, rot.y * (1 - open) + x, rot.z * (1 - open));
+      object.scale.setScalar(1 - 0.116 * open);
+    } else if (kind === "phones" || kind === "vinyl" || kind === "lens") {
+      object.scale.setScalar(1 - (kind === "lens" ? 0.245 : 0.31) * open);
+      if (kind === "lens") object.rotation.x -= 0.34 * open;
+      if (kind === "phones") object.rotation.y += 0.35 * open;
+    } else if (kind === "film") {
+      object.scale.setScalar(1 - 0.185 * open);
+      object.rotation.z += 0.235 * open;
+      object.position.x = 1.15 * open;
+    } else if (kind === "cassette") {
+      object.rotation.y -= 0.56 * open;
+      object.rotation.z -= 0.19 * open;
+      object.position.copy(new T.Vector3(0, 0, -1.064 * open).applyEuler(object.rotation));
+      object.scale.setScalar(1 - 0.101 * open);
+    }
     key.intensity = 2.04 + snap * 1.6;
     renderer.render(scene, camera);
   }

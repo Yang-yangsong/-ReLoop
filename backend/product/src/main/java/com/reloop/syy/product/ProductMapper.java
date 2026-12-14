@@ -39,6 +39,13 @@ interface ProductMapper {
   Product get(long id);
 
   @Select(
+    "SELECT " + fields + " FROM product WHERE id IN (" +
+    "SELECT MIN(id) FROM product WHERE status='ON_SALE' AND image NOT LIKE '%.jpg' GROUP BY image" +
+    ") ORDER BY id DESC LIMIT 60"
+  )
+  List<Product> showcase();
+
+  @Select(
     """
     <script>
     SELECT id,seller_id,category_id,name,description,price,image,quality,location,status,created_at

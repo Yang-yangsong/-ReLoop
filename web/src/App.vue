@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from "vue";
 import {
+  Sun,
+  Moon,
   Search,
   Heart,
   Plus,
@@ -25,6 +27,7 @@ import {
   Store,
   RefreshCw,
 } from "lucide-vue-next";
+import { night, toggleNight } from "./theme";
 import { motion, jump } from "./motion";
 import CampusPass from "./CampusPass.vue";
 import ItemSpread from "./ItemSpread.vue";
@@ -51,8 +54,23 @@ import {
   colors,
 } from "./api";
 import { useMarket } from "./market";
-const { items, featured, categories, term, query, category, sort, busy, failure, more, load, init } =
-  useMarket();
+const {
+  items,
+  featured,
+  categories,
+  term,
+  query,
+  category,
+  sort,
+  busy,
+  failure,
+  more,
+  expanded,
+  appendError,
+  collapse,
+  load,
+  init,
+} = useMarket();
 type Panel =
   "login" | "register" | "sell" | "detail" | "account" | "orders" | "favorites" | "admin" | "buy" | "done";
 const panel = ref<Panel | null>(null);
@@ -173,6 +191,9 @@ function ensure(next: Panel) {
   show("login");
   return false;
 }
+const boardItems = computed(() => [
+  ...new Map([...featured.value, ...items.value].map((p) => [p.id, p])).values(),
+]);
 function detail(p: Item, source: Item[] = featured.value) {
   selection.value = source.some((i) => i.id === p.id) ? source : [p];
   selected.value = p;
@@ -304,12 +325,12 @@ const filtered = computed(() =>
   ),
 );
 onMounted(async () => {
-  const openForum = location.hash === "#forum";
+  const section = location.hash.slice(1);
   await init();
-  if (openForum && location.hash === "#forum") {
+  if (["market", "forum"].includes(section) && location.hash === "#" + section) {
     // 商品列表替换占位卡片后，论坛在页面中的位置会变化。
     await nextTick();
-    document.getElementById("forum")?.scrollIntoView({ behavior: "instant" });
+    document.getElementById(section)?.scrollIntoView({ behavior: "instant" });
   }
 });
 </script>
@@ -335,6 +356,14 @@ onMounted(async () => {
         </button>
       </form>
       <button class="hot publish" @click="sell()"><Plus :size="19" />发布闲置</button>
+      <button
+        class="theme-key"
+        :aria-label="night ? '切换日间模式' : '切换夜间模式'"
+        :title="night ? '切换日间模式' : '切换夜间模式'"
+        @click="toggleNight"
+      >
+        <component :is="night ? Sun : Moon" :size="19" />
+      </button>
       <button class="me" @click="go(user ? 'account' : 'login')">
         <UserRound :size="20" /><span>{{ user?.nickname || "登录" }}</span>
       </button>
@@ -408,13 +437,31 @@ onMounted(async () => {
           <small><MapPin :size="14" />{{ p.location }}</small>
         </article>
       </div>
-      <button v-if="more" class="light load" :disabled="busy" @click="load(true)">再看看</button>
+      <div class="market-tail" v-if="more || expanded">
+        <p v-if="appendError" role="alert">{{ appendError }}</p>
+        <span role="status">已显示 {{ items.length }} 件{{ more ? "" : " · 已全部显示" }}</span>
+        <button v-if="more" class="light" :disabled="busy" @click="load(true)">
+          {{ busy ? "加载中…" : appendError ? "重新加载" : "显示更多" }}<Plus :size="16" />
+        </button>
+        <button
+          v-if="expanded"
+          :disabled="busy"
+          @click="
+            collapse();
+            browse();
+          "
+        >
+          收起<ArrowUp :size="15" />
+        </button>
+      </div>
     </section>
-    <Board :items="featured" @detail="detail" @login="go('login')" />
+    <Board :items="boardItems" @detail="detail" @login="go('login')" />
   </main>
   <footer class="wrap">
     <div class="logo"><img src="/take-two.svg" alt="" />转场 <b>TAKE TWO</b></div>
-    <span>校园面交 · 模拟交易</span><button @click="home">回到顶部 <ArrowUp :size="16" /></button>
+    <button class="footer-theme" @click="toggleNight">
+      <component :is="night ? Sun : Moon" :size="17" />{{ night ? "日间模式" : "夜间模式" }}</button
+    ><span>校园面交 · 模拟交易</span><button @click="home">回到顶部 <ArrowUp :size="16" /></button>
   </footer>
   <nav class="bottom">
     <button @click="browse"><Store />市集</button

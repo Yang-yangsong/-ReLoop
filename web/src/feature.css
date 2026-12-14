@@ -112,7 +112,7 @@
   color: #20211b;
 }
 .roll button:hover b {
-  color: #cd491c;
+  color: #913414;
 }
 .roll button:focus-visible {
   outline-offset: -4px;
@@ -485,9 +485,10 @@
   height: 35px;
   border: 1px solid #292b2470;
   border-radius: 50%;
+  transition: transform 0.2s;
 }
-.pager button:hover {
-  color: white;
+.pager button:is(:hover, :focus-visible, :active) {
+  color: var(--paper);
   background: var(--ink);
 }
 .shutter {

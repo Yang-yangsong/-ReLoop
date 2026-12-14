@@ -370,8 +370,7 @@ footer img {
   }
   .favorite:hover,
   .light:hover,
-  .filters button:not(.chosen):hover,
-  .pager button:hover {
+  .filters button:not(.chosen):hover {
     background: #fff;
   }
   .hot:hover {
@@ -563,9 +562,46 @@ h4 {
   width: max-content;
   pointer-events: none;
 }
-.load {
-  margin: 36px auto;
+.market-tail {
+  margin-top: 36px;
   display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.market-tail span {
+  color: #646961;
+  font-size: 13px;
+}
+.market-tail p {
+  flex-basis: 100%;
+  text-align: center;
+}
+.market-tail button {
+  min-height: 44px;
+}
+.market-tail .light {
+  border: 1px solid #aaa99d;
+  border-radius: 7px;
+  background: transparent;
+}
+.market-tail .light:hover {
+  background: #eae9e2;
+}
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+}
+@media (max-width: 540px) {
+  .market-tail {
+    gap: 8px 20px;
+  }
+  .market-tail span {
+    flex-basis: 100%;
+    text-align: center;
+  }
 }
 @media (max-width: 1060px) {
   .wrap {

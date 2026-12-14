@@ -26,9 +26,13 @@ export async function turntable(canvas: HTMLCanvasElement, kind: string) {
   function draw(yaw = 0, _pitch = 0, open = 0) {
     const n = kind === "camera" ? 48 : 36;
     const angle = Math.round((yaw / Math.PI / 2) * n);
-    const side = open > 0.975 ? "open" : open > 0.025 ? "split" : kind;
-    const index =
-      side === "split" ? Math.max(0, Math.min(17, Math.round(open * 19) - 1)) : ((angle % n) + n) % n;
+    const steps = kind === "books" ? 36 : 18;
+    const middle = kind !== "lamp" && open > 0.025 && open < 0.975;
+    const prefix = kind === "camera" ? "" : kind + "-";
+    const side = middle ? prefix + "split" : open >= 0.5 ? prefix + "open" : kind;
+    const index = middle
+      ? Math.max(0, Math.min(steps - 1, Math.round(open * (steps + 1)) - 1))
+      : ((angle % n) + n) % n;
     const signature = side + index;
     if (signature === last) return;
     last = signature;
@@ -53,7 +57,7 @@ export async function turntable(canvas: HTMLCanvasElement, kind: string) {
         progress = open;
         canvas.dataset.frame = signature;
         if (index % 6 === 5 || index % 6 === 0) {
-          const count = side === "split" ? 3 : n / 6;
+          const count = (middle ? steps : n) / 6;
           void get(side + "-" + ((which + (index % 6 === 5 ? 1 : -1) + count) % count)).catch(() => {});
         }
       })

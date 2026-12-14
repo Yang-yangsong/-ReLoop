@@ -21,6 +21,7 @@ try {
     "GRANT SELECT, INSERT, UPDATE, DELETE ON $db.* TO '$db'@'localhost';"
   }
   $sql+=Get-Content database/schema.sql -Raw -Encoding utf8
+  $sql+=Get-Content database/collection.sql -Raw -Encoding utf8
   $sql+=Get-Content database/forum.sql -Raw -Encoding utf8
   $sql | & "$Bin\mysql.exe" --no-defaults --default-character-set=utf8mb4 -h '127.0.0.1' -P 3306 -u root
   if ($LASTEXITCODE) {throw 'MySQL bootstrap failed'}

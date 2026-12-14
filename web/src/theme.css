@@ -1,0 +1,411 @@
+.theme-key {
+  width: 36px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+}
+.theme-key:hover {
+  background: #e9e7df;
+}
+.top .bar {
+  gap: clamp(10px, 1.6vw, 28px);
+}
+.top .desk {
+  gap: clamp(12px, 1.32vw, 26px);
+}
+@media (max-width: 1250px) {
+  .top .bar {
+    gap: 12px;
+  }
+  .top .desk {
+    margin: 0;
+    gap: 12px;
+  }
+  .top .search {
+    min-width: 104px;
+    flex-shrink: 2;
+  }
+  .top .logo,
+  .top .publish {
+    flex: none;
+  }
+}
+@media (max-width: 720px) {
+  .top .bar {
+    gap: 7px;
+  }
+  .top .bar .search {
+    min-width: 0;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .theme-key {
+    width: 30px;
+  }
+  .footer-theme {
+    font-size: 12px;
+  }
+  footer > span {
+    display: none;
+  }
+}
+.frame.books {
+  --sun: #9aaec2;
+  background: #eae6da;
+}
+.frame.cassette {
+  --sun: #e8a53d;
+  background: #efe5d9;
+}
+.frame.vinyl {
+  --sun: #e8bc71;
+  background: #e7ddcf;
+}
+.frame.phones {
+  --sun: #9ab1ad;
+  background: #e0e7e5;
+}
+.frame.lamp {
+  --sun: #d99b68;
+  background: #efe6d3;
+}
+.frame.lamp .instrument {
+  transform: none;
+}
+.frame.lamp .sun {
+  transition:
+    box-shadow 0.55s,
+    background 0.55s;
+}
+.frame .ticket > span {
+  max-width: min(29vw, 340px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.story .frame:not(.camera) .part {
+  bottom: 7%;
+  left: 12%;
+}
+@media (max-width: 720px) {
+  .frame .ticket > span {
+    max-width: 36vw;
+  }
+  .story .pager {
+    gap: 6px;
+  }
+  .story .pager span {
+    display: inline;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 380px) {
+  .story .pager span {
+    display: none;
+  }
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+html.night {
+  color-scheme: dark;
+  --paper: #151a20;
+  --ink: #fff6e5;
+  --orange: #ff9565;
+  --line: #47525c;
+  --muted: #c1cbd1;
+  --panel: #212932;
+  --field: #303a43;
+  --accent: #ffac7d;
+}
+.night .top,
+.night .bottom {
+  background: var(--paper);
+}
+.night .theme-key:hover,
+.night .filters button:not(.chosen):hover,
+.night .market-tail .light:hover {
+  background: var(--field);
+}
+.night .top .search,
+.night .bottom {
+  border-color: #53606b;
+}
+.night .top .search {
+  background: var(--field);
+  color: var(--muted);
+}
+.night input::placeholder,
+.night textarea::placeholder {
+  color: #bbc5cd;
+  opacity: 1;
+}
+.night .logo,
+.night .bottom button,
+.night .search input {
+  color: var(--ink);
+}
+.night .bottom .add svg {
+  background: #c03a0d;
+}
+.night .frame {
+  background: #222c39;
+  --grain: 0.2;
+}
+.night .frame.lamp {
+  background: radial-gradient(ellipse at 71% 47%, #634333, #292c37 38%, #192231 80%);
+}
+.night .frame.lamp .sun {
+  background: #b87544;
+  box-shadow:
+    0 0 80px #ffaf4866,
+    inset 0 0 70px #ffe4a055;
+}
+.night .lamp .instrument canvas {
+  filter: drop-shadow(0 17px 26px #ffbe6061);
+}
+.night .frame .dial i:before {
+  background: #efdbc2;
+}
+.night .view-corners i,
+.night .pager button,
+.night .framefoot,
+.night .edition.motion-toggle {
+  border-color: #98a4af80;
+}
+.night .frame .titles h1,
+.night .frame .intro p,
+.night .frame .ticket small,
+.night .edition.motion-toggle {
+  color: var(--ink);
+}
+.night .edition.motion-toggle {
+  background: #202935;
+}
+.night .edition.motion-toggle:hover,
+.night .thread-toolbar button[aria-pressed="true"],
+.night .dark,
+.night .chosen,
+.night .toast,
+.night .start-actions .trigger {
+  background: var(--ink);
+  color: #18212b;
+}
+.night .frame .model-tools,
+.night .frame .part {
+  color: var(--ink);
+  text-shadow: 0 1px 4px #111;
+}
+.night .frame :is(.down, .ticket, .dissect, .watch-intro):hover,
+.night .model-tools button:hover,
+.night .thread button:hover,
+.night .thread .inked,
+.night .sheet .inked {
+  color: var(--accent);
+}
+.night .frame .trigger:hover,
+.night .dark:hover {
+  background: #ffd5ac;
+}
+.night .hot,
+.night .primary,
+.night .room .spot.on,
+.night .room .spot:hover {
+  color: white;
+  background: #bb3b12;
+}
+.night .hot:hover,
+.night .primary:hover {
+  background: #a4320e;
+}
+.night .pick small {
+  color: #59594e;
+}
+.night .room .switches button:hover {
+  color: var(--accent);
+}
+.night .sectionTitle h2 span,
+.night .market-tail span,
+.night .empty,
+.night footer,
+.night .thread small,
+.night article small,
+.night .sheet small,
+.night .sheet p {
+  color: var(--muted);
+}
+.night .order-by .sort-toggle {
+  background: var(--panel);
+  border-color: #7e8b91;
+  color: var(--ink);
+}
+.night .order-by .sort-toggle:hover {
+  border-color: #fff7dc;
+}
+.night .order-by .sort-toggle[aria-expanded="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.night #sort-menu {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.night #sort-menu button[aria-checked="true"] {
+  background: #533527;
+  color: #ffd5aa;
+}
+.night #sort-menu button[aria-checked="false"]:hover {
+  background: #394553;
+}
+.night .photo,
+.night .favorite,
+.night .roll-track button {
+  color: #1c2522;
+}
+.night .favorite.liked {
+  color: #af2e0a;
+}
+.night .light,
+.night .sheet .linked,
+.night .dialogTitle button,
+.night .skeleton {
+  background: var(--field);
+  color: var(--ink);
+}
+.night .sheet {
+  background: var(--panel);
+  color: var(--ink);
+}
+.night .sheet :is(input:not([hidden]), textarea, select) {
+  color: var(--ink);
+  background: var(--field);
+  border-color: #7c8a96;
+}
+.night .sheet .error,
+.night .error,
+.night .purchase p {
+  color: #ffb491;
+}
+.night .forum-art {
+  background-color: #233943;
+  background-image:
+    linear-gradient(90deg, #ffffff0a 1px, transparent 1px),
+    linear-gradient(0deg, #ffffff0a 1px, transparent 1px);
+}
+.night .bulletin :is(small, h2, p) {
+  color: var(--ink);
+}
+.night .thread:hover {
+  background: #25303a;
+}
+.night .playback {
+  background: #e6e4d8;
+  color: #1b2827;
+  box-shadow: 6px 8px #0e151d;
+}
+.night .playback .bubble:not(.mine) div {
+  background: #f7f7eb;
+}
+.night .playback .waiting {
+  color: #555d54;
+}
+.night .transport span {
+  color: #514d44;
+}
+.night .pass {
+  --cream: var(--panel);
+  color: var(--ink);
+}
+.night .pass .switch b,
+.night .pass .line-input button,
+.night .paper .price,
+.night .paper .save[aria-pressed="true"] {
+  color: var(--accent);
+}
+.night .pass .admit {
+  background: #ffd1a4;
+  color: #271c11;
+}
+.night .pass .line-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 1px var(--accent);
+}
+.night .pass .dismiss:hover {
+  background: #374251;
+}
+.night .spread .paper {
+  background: var(--panel);
+  color: var(--ink);
+}
+.night .spread .purchase {
+  background: linear-gradient(transparent, var(--panel) 18px);
+}
+.night .paper :is(dt, .description p, .meta, .back) {
+  color: var(--muted);
+}
+.night .paper .live {
+  background: #93d89c;
+}
+.night .paper dl,
+.night .sheet .line {
+  border-color: var(--line);
+}
+.night .spread .close {
+  color: var(--ink);
+  background: #1b232c;
+}
+.night .spread .close:hover {
+  background: #414c56;
+}
+.night :focus-visible {
+  outline-color: #ffb16b;
+}
+.night .plate :focus-visible,
+.night .playback :focus-visible {
+  outline-color: #263743;
+}
+@media (max-width: 720px) {
+  .night .frame.lamp {
+    background: radial-gradient(ellipse at 51% 55%, #66442f, #232b39 51%, #192231 90%);
+  }
+}
+.switching-light *:not(.pull-cord) {
+  transition: none !important;
+}
+.switching-light::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.switching-light::view-transition-new(root) {
+  animation: lamp-reveal 0.65s cubic-bezier(0.23, 0.65, 0.22, 1) both;
+  mix-blend-mode: normal;
+}
+@keyframes lamp-reveal {
+  from {
+    clip-path: circle(0 at var(--light-x) var(--light-y));
+  }
+  to {
+    clip-path: circle(145vmax at var(--light-x) var(--light-y));
+  }
+}
+.night .frame .intro p,
+.night .frame .ticket small {
+  color: #d8e0e6;
+}
+.night .thread-toolbar button[aria-pressed="true"]:hover {
+  color: #1a2229;
+}
+.night .room .pick small {
+  color: #4d4e45;
+}
+.night .frame .dial {
+  opacity: 0.65;
+}
+.night .playback .faux-input .waiting {
+  color: #4e5750;
+}
+.night .frame .trigger {
+  transition: transform 0.2s;
+}
