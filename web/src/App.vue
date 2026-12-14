@@ -306,7 +306,15 @@ const filtered = computed(() =>
     tab.value === "buy" ? t.buyerId === user.value?.id : t.sellerId === user.value?.id,
   ),
 );
-onMounted(init);
+onMounted(async () => {
+  const openForum = location.hash === "#forum";
+  await init();
+  if (openForum && location.hash === "#forum") {
+    // 商品列表替换占位卡片后，论坛在页面中的位置会变化。
+    await nextTick();
+    document.getElementById("forum")?.scrollIntoView({ behavior: "instant" });
+  }
+});
 </script>
 <template>
   <header class="top">

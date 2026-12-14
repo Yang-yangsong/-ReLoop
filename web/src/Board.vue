@@ -1,19 +1,8 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
-import {
-  ArrowUpRight,
-  Send,
-  MousePointer2,
-  Heart,
-  MessageCircle,
-  PenLine,
-  X,
-  Trash2,
-  Link2,
-  RefreshCw,
-} from "lucide-vue-next";
+import { ref, watch, computed, onMounted, nextTick } from "vue";
+import { ArrowUpRight, Heart, MessageCircle, PenLine, X, Trash2, Link2, RefreshCw } from "lucide-vue-next";
 import { api, P, session, type Item, photo, price } from "./api";
-import { motion } from "./motion";
+import Conversation from "./Conversation.vue";
 const props = defineProps<{ items: Item[] }>();
 const emit = defineEmits<{ login: []; detail: [Item] }>();
 type Reply = { id: number; authorId: number; author: string; content: string; createdAt: string };
@@ -41,51 +30,9 @@ const body = ref(""),
 const mode = ref<"view" | "write">("view"),
   confirmId = ref(""),
   linked = ref<Item>();
-const board = ref<HTMLElement>();
-const demo = ref<HTMLElement>(),
-  typed = ref(""),
-  sent = ref(false),
-  phase = ref(0);
-const demoText = "去西操场看台吧，日落前半小时，光正好穿过球网。";
-let visible = false,
-  anim = 0,
-  last = 0,
-  elapsed = 0,
-  observer: IntersectionObserver,
-  version = 0;
-function demoFrame(now: number) {
-  anim = 0;
-  if (!visible || document.hidden) return;
-  if (last) elapsed += now - last;
-  last = now;
-  const t = motion.value ? elapsed % 7600 : 5000;
-  const n = Math.min(demoText.length, Math.max(0, Math.floor((t - 550) / 105)));
-  typed.value = demoText.slice(0, n);
-  sent.value = t >= 4260;
-  phase.value = t < 620 ? 0 : t < 3200 ? 1 : t < 4050 ? 2 : t < 4260 ? 3 : t < 6900 ? 4 : 5;
-  if (motion.value) anim = requestAnimationFrame(demoFrame);
-}
-function resume() {
-  last = 0;
-  cancelAnimationFrame(anim);
-  anim = requestAnimationFrame(demoFrame);
-}
-watch(motion, resume);
+let version = 0;
 watch(user, () => feed());
-onMounted(() => {
-  feed();
-  observer = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
-    resume();
-  });
-  if (demo.value) observer.observe(demo.value);
-  document.addEventListener("visibilitychange", resume);
-});
-onBeforeUnmount(() => {
-  observer.disconnect();
-  cancelAnimationFrame(anim);
-  document.removeEventListener("visibilitychange", resume);
-});
+onMounted(() => feed());
 const canRemove = (p: Reply) => p.authorId === user.value?.id || user.value?.role === "ADMIN";
 const date = (s: string) => s.slice(5, 16).replace("T", " ");
 async function feed(append = false) {
@@ -207,27 +154,15 @@ function remove(r?: Reply) {
 }
 </script>
 <template>
-  <section id="forum" ref="board" class="board">
-    <div class="forum-art" ref="demo">
+  <section id="forum" class="board">
+    <div class="forum-art">
       <div class="bulletin">
         <small><span /> TAKE TWO　/　校园论坛</small>
         <h2>下课了，<br />来聊两句。</h2>
         <p>聊一件想收的旧物，或是今天的新发现。</p>
         <button class="hot" @click="write"><PenLine :size="17" /> 发个帖子</button>
       </div>
-      <div class="playback" :data-phase="phase" aria-label="论坛回复动画演示，不会发送实际消息">
-        <div class="tape"></div>
-        <div class="demo-top"><b>校园问答</b><i>回复演示 / 01</i></div>
-        <strong>第一次拍胶卷，傍晚去哪里取景？</strong>
-        <div class="demo-reply">
-          <span>唐</span>
-          <div>{{ sent ? demoText : " " }}<i v-if="!sent">•••</i></div>
-        </div>
-        <div class="faux-input">
-          <span>{{ sent ? "说点什么…" : typed }}<i v-if="!sent"></i></span><b><Send :size="16" /></b>
-        </div>
-        <MousePointer2 aria-hidden="true" class="cursor" :size="38" fill="#f95c2c" color="#fff" />
-      </div>
+      <Conversation />
     </div>
     <div class="thread-toolbar">
       <div>
