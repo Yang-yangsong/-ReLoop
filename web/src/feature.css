@@ -947,3 +947,36 @@
     gap: 4px;
   }
 }
+.watch-intro {
+  position: absolute;
+  right: calc(4% + 120px);
+  top: 5%;
+  height: 32px;
+  font-size: 13px;
+  z-index: 5;
+}
+.watch-intro:hover {
+  color: var(--orange);
+}
+.exit-reel-leave-active {
+  transition: clip-path 0.58s cubic-bezier(0.75, 0, 0.16, 1);
+  clip-path: inset(0 0 0 0);
+}
+.exit-reel-leave-to {
+  clip-path: inset(0 0 100% 0);
+}
+.frame:has(.opening) .instrument {
+  visibility: hidden;
+}
+@media (max-width: 720px) {
+  .watch-intro {
+    top: 3.9%;
+    left: 7%;
+    right: auto;
+    height: 25px;
+    font-size: 12px;
+  }
+  .kicker {
+    display: none;
+  }
+}

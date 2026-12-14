@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Opening from "./Opening.vue";
+import { Clapperboard } from "lucide-vue-next";
 import Reel from "./Reel.vue";
 import { motion, toggleMotion } from "./motion";
 import { turntable } from "./turntable";
@@ -64,10 +66,22 @@ let timer: number,
   downY = 0,
   downAt = 0;
 const renderer = ref("loading");
+const openingVisible = ref(false);
+const introKey = "take-two-sequence-3";
+function playIntro() {
+  if (openingVisible.value) return;
+  openingVisible.value = true;
+  sessionStorage.setItem(introKey, "seen");
+}
+function endIntro() {
+  openingVisible.value = false;
+  demonstrate();
+}
+defineExpose({ playIntro });
 let welcome = 0,
   hasWelcomed = false;
 function demonstrate() {
-  if (!motion.value || !live.value || !visible) return;
+  if (openingVisible.value || !motion.value || !live.value || !visible) return;
   welcome = performance.now();
   draw();
 }
@@ -287,6 +301,7 @@ watch(motion, async (on) => {
   }
 });
 onMounted(() => {
+  if (motion.value && !sessionStorage.getItem(introKey) && !window.scrollY && !location.hash) playIntro();
   observer = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     if (visible && !studio) load();
@@ -321,6 +336,7 @@ onBeforeUnmount(() => {
         @pointerleave="end"
         aria-label="影像专题"
       >
+        <Transition name="exit-reel"><Opening v-if="openingVisible" @end="endIntro" /></Transition>
         <div class="view-corners" aria-hidden="true"><i /><i /><i /><i /></div>
         <div class="intro">
           <div class="kicker"><span /> 校园二手市集 <em /> 影像特辑</div>
@@ -384,6 +400,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="part" v-if="split"><span />01 / OPTICS</div>
         </div>
+        <button class="watch-intro" @click="playIntro"><Clapperboard :size="15" /> 重播片头</button>
         <button class="edition motion-toggle" :aria-pressed="motion" @click="toggleMotion">
           <component :is="motion ? Pause : Play" :size="13" fill="currentColor" />
           {{ motion ? "减弱动效" : "开启动效" }}

@@ -17,7 +17,8 @@ try {
     page.setDefaultTimeout(6000);
     page.on("pageerror", (e) => console.error(e.message));
     await page.goto("http://127.0.0.1:5173/");
-    await page.waitForTimeout(1700);
+    if (width !== 320) await page.getByLabel("跳过片头").click();
+    await page.waitForTimeout(2200);
     await page.screenshot({ path: "../.runtime/page-" + width + ".png", fullPage: width === 1440 });
     const result = await page.evaluate(() => ({
       width: document.body.scrollWidth,
@@ -29,7 +30,7 @@ try {
     assert(result.items > 0);
     await page.locator(".ticket").click();
     await page.locator("dialog[open]").waitFor();
-    await page.getByLabel("关闭").click();
+    await page.getByLabel("关闭", { exact: true }).click();
     await page.locator(".pager button").last().click();
     await page.locator(".filters button").nth(1).click();
     await page.locator("article").first().waitFor();
