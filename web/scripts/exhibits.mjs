@@ -19,12 +19,13 @@ for (const gl of [true, false]) {
     await p.goto("http://127.0.0.1:5173/#home");
     await p.locator(".theme-key").click();
     await p.locator("html.night:not(.switching-light)").waitFor();
-    const kinds = ["camera", "film", "books", "cassette", "phones", "vinyl", "lens", "lamp"];
+    const kinds = ["camera", "lamp", "books", "cassette", "phones", "vinyl", "lens", "film"];
     for (let i = 0; i < kinds.length; i++) {
       const kind = kinds[i];
       const frame = p.locator(".frame." + kind);
       await frame.locator(".instrument.live").waitFor();
       assert.equal(await p.locator(".story").getAttribute("data-renderer"), gl ? "webgl" : "frames");
+      assert.match(await frame.locator(".pager").textContent(), new RegExp("0" + (i + 1) + " / 08"));
       const c = frame.locator("canvas");
       const pixels = () => c.evaluate((el) => el.toDataURL().slice(-25000));
       await p.waitForTimeout(gl ? 850 : 170);

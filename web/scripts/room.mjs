@@ -6,9 +6,9 @@ try {
   await page.goto("http://127.0.0.1:5173/");
   for (const light of [true, false]) {
     const frame = await page.evaluate(async (on) => {
-      const { createRoom } = await import("/src/room.js");
+      const { createRoom, bookArt } = await import("/src/room.js");
       const el = document.createElement("canvas");
-      const r = createRoom(el);
+      const r = createRoom(el, await bookArt(false));
       const coords = r.paint(0.3, 0, on, 0, false);
       const data = el.toDataURL("image/webp", 0.94).split(",")[1];
       r.dispose();

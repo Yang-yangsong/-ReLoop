@@ -18,9 +18,9 @@ try {
   ]) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(key)) continue;
     await page.evaluate(async (kind) => {
-      const { studio } = await import("/src/studio.js");
+      const { studio, bookArt } = await import("/src/studio.js");
       window.frameCanvas = document.createElement("canvas");
-      window.preview = studio(window.frameCanvas, kind, 660);
+      window.preview = studio(window.frameCanvas, kind, 660, kind === "books" ? await bookArt() : undefined);
     }, kind);
     for (let i = 0; i < count; i += 6) {
       const data = await page.evaluate(

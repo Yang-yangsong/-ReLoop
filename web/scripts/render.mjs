@@ -14,9 +14,14 @@ try {
   for (const kind of kinds) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(kind)) continue;
     const data = await page.evaluate(async (kind) => {
-      const { studio } = await import("/src/studio.js");
+      const { studio, bookArt } = await import("/src/studio.js");
       const canvas = document.createElement("canvas");
-      const s = studio(canvas, kind, kind === "camera" ? 1152 : 768);
+      const s = studio(
+        canvas,
+        kind,
+        kind === "books" ? 1536 : kind === "camera" ? 1152 : 768,
+        kind === "books" ? await bookArt() : undefined,
+      );
       s.draw();
       const data = canvas.toDataURL("image/webp", 0.94).split(",")[1];
       s.dispose();

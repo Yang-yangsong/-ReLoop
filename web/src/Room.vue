@@ -19,7 +19,7 @@ const current = computed(() => inventory.value[selected.value]);
 const points = ref([
   [75, 45],
   [44, 62],
-  [68, 69],
+  [68.49, 72.67],
   [21, 57],
   [80.73, 58.72],
 ]);
@@ -90,7 +90,9 @@ async function init() {
       !canvas.value.getContext("webgl2", { alpha: true, antialias: true, preserveDrawingBuffer: true })
     )
       return;
-    scene = mod.createRoom(canvas.value);
+    const art = await mod.bookArt(false);
+    if (disconnected || !canvas.value) return;
+    scene = mod.createRoom(canvas.value, art);
     scene.paint(angle, 0, night.value, 0, running.value);
     live.value = true;
     draw();

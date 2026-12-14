@@ -78,7 +78,7 @@ try {
     assert(lower.y > upper.y + upper.height && lower.height < upper.height);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(600);
-    await page.getByLabel("下一件").click();
+    await page.getByLabel("上一件").click();
     await page.locator(".frame.film canvas:not(.hidden)").waitFor();
     await page.waitForTimeout(900);
     if (width === 1440) await save("roll");

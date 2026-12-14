@@ -28,7 +28,7 @@ for (const width of [1440, 390, 320, 768, 1153]) {
     await at(".pager").waitFor();
     assert.match(await at(".pager").textContent(), /01 \/ 08/);
     const art = at(".instrument canvas:not(.hidden)");
-    await at(".pager button").first().click();
+    await at(".pager button").last().click();
     await at(".frame.lamp").waitFor();
     await art.waitFor();
     await wait(950);

@@ -4,7 +4,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { model } from "./studio.js";
 
 // Table coordinates are in local units. Each item keeps its true 3D geometry.
-export function createRoom(canvas) {
+export { bookArt } from "./folio.js";
+export function createRoom(canvas, art) {
   const engine = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   engine.setSize(1280, 900, false);
   engine.shadowMap.enabled = true;
@@ -190,7 +191,7 @@ export function createRoom(canvas) {
   glow.position.set(2.64, 1.18, -0.53);
   wall.add(glow);
   function item(key, x, y, z, scale, rotation) {
-    const obj = model(key);
+    const obj = model(key, art);
     wall.add(obj);
     obj.position.set(x, y, z);
     obj.scale.setScalar(scale);
@@ -203,7 +204,7 @@ export function createRoom(canvas) {
     });
     return obj;
   }
-  item("books", 2.68, 0.45, 1.17, 0.55, [0, -0.17, 0]);
+  item("books", 2.68, 0.266, 1.17, 0.55, [0, -0.17, 0]);
   item("cup", -2.95, 0.65, 1.25, 0.42, [0, 0.2, 0]);
   const leaves = mat(0x65813e);
   disk(wall, mat(0xb84c2c), -1.72, 1.53, -1.55, 0.225, 0.44);
@@ -230,7 +231,7 @@ export function createRoom(canvas) {
   const targets = [
     [2.85, 2.29, -0.2],
     [-0.47, 0.74, 0.57],
-    [2.56, 0.82, 1.27],
+    [2.56, 0.5, 1.27],
     [-3.06, 1.18, 1.28],
     [3.57, 1.28, -0.105],
   ].map((v) => new T.Vector3(...v));

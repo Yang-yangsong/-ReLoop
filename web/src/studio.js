@@ -10,7 +10,8 @@ const black = 0x212320,
   white = 0xfff6dc,
   orange = 0xf45c20,
   green = 0x556947;
-export function model(kind) {
+export { bookArt } from "./folio.js";
+export function model(kind, art = undefined) {
   const group = new T.Group();
   const mat = (color, metalness = 0, roughness = 0.48) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -485,31 +486,8 @@ export function model(kind) {
     };
     group.rotation.set(0.19, -0.667, -0.19);
   } else if (kind === "books") {
-    const stack = new T.Group();
-    group.add(stack);
-    for (let i = 0; i < 2; i++) {
-      const b = new T.Group();
-      stack.add(b);
-      const c = [0x224546, 0xf48540, 0xffe9ba][i];
-      b.add(box(0xfff7e9, 0, 0, 0, 3, 0.4, 2.16, 0.035));
-      for (const s of [-1, 1]) b.add(box(c, 0, s * 0.225, 0, 3.08, 0.054, 2.3, 0.022));
-      b.add(box(c, 0, 0, 1.09, 3.09, 0.49, 0.15, 0.06));
-      b.add(
-        label(
-          ["FORM  &  SPACE", "Colour Studies", "THE ART OF TYPE"][i],
-          i === 2 ? "#27281d" : "#fff7de",
-          0,
-          0,
-          1.17,
-          2.35,
-          0.265,
-        ),
-      );
-      b.position.y = (i - 1) * 0.52;
-      b.rotation.y = [0.12, -0.18, 0.05][i];
-    }
-    folio(group, stack, box, label);
-    group.rotation.set(0.42, -0.32, 0.02);
+    folio(group, box, art);
+    group.rotation.set(0.66, -0.32, 0.025);
   } else if (kind === "bag") {
     for (const s of [-1, 1])
       tube(
@@ -656,7 +634,7 @@ export function model(kind) {
   return group;
 }
 
-export function studio(canvas, kind, size) {
+export function studio(canvas, kind, size, art = undefined) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size, false);
   const scene = new T.Scene(),
@@ -674,7 +652,7 @@ export function studio(canvas, kind, size) {
   const rim = new T.DirectionalLight(0xfffaef, 1.35);
   rim.position.set(5, 2, -3);
   scene.add(key, rim, new T.HemisphereLight(0xf1f8ff, 0xf6d7bc, 0.65));
-  const object = model(kind);
+  const object = model(kind, art);
   scene.add(object);
   const rot = object.rotation.clone();
   function draw(x = 0, y = 0, open = 0, snap = 0) {
@@ -686,8 +664,9 @@ export function studio(canvas, kind, size) {
     const center = new T.Vector3(0, 0, 1.94 * t).applyEuler(object.rotation);
     object.position.set(-center.x * object.scale.x, -center.y * object.scale.y * 0.55, 0);
     if (kind === "books") {
-      object.rotation.set(rot.x * (1 - open) + y, rot.y * (1 - open) + x, rot.z * (1 - open));
-      object.scale.setScalar(1 - 0.116 * open);
+      const tilt = Math.max(0, 1 - open / 0.245);
+      object.rotation.set(rot.x * tilt + y, rot.y * tilt + x, rot.z * tilt);
+      object.scale.setScalar(1.11 - 0.15 * open);
     } else if (kind === "phones" || kind === "vinyl" || kind === "lens") {
       object.scale.setScalar(1 - (kind === "lens" ? 0.245 : 0.31) * open);
       if (kind === "lens") object.rotation.x -= 0.34 * open;

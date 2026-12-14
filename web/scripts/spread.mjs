@@ -77,7 +77,7 @@ try {
     await p.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
     await checkSortButton();
-    const title = "设计基础书籍三册";
+    const title = "微服务实训教材三册";
     await p.locator("article").filter({ hasText: title }).locator(".photo").click();
     await dialog.getByText(title, { exact: true }).waitFor();
     await snap("spread");

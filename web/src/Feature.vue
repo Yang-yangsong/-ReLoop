@@ -3,6 +3,7 @@ import { night, toggleNight } from "./theme";
 import PullCord from "./PullCord.vue";
 import { exhibits } from "./exhibits";
 import Opening from "./Opening.vue";
+import BookReader from "./BookReader.vue";
 import { Clapperboard } from "lucide-vue-next";
 import Reel from "./Reel.vue";
 import { motion, toggleMotion } from "./motion";
@@ -12,6 +13,7 @@ import {
   Play,
   Pause,
   Aperture,
+  BookOpen,
   ArrowUpRight,
   ArrowDown,
   ArrowLeft,
@@ -35,6 +37,7 @@ const rolls = computed(() => {
   return [props.items.slice(0, middle), props.items.slice(middle)].filter((row) => row.length);
 });
 const travel = ref(0);
+const reading = ref(false);
 const at = ref(0);
 function showFromHash() {
   const index = slides.value.findIndex((p) => p.image === location.hash.slice(1));
@@ -132,9 +135,13 @@ function update() {
   }
   turn += (angle + tx - turn) * 0.155;
   tilt += (ty - tilt) * 0.135;
-  const dt = Math.min(50, now - lastFrame || 16);
+  const dt = Math.min(object.value === "books" ? 110 : 50, now - lastFrame || 16);
   lastFrame = now;
-  opening += (progress - opening) * (1 - Math.exp(-dt / (object.value === "books" ? 385 : 157)));
+  if (object.value === "books") {
+    const direction = progress - opening;
+    const duration = direction > 0 ? 2200 : 1200;
+    opening += Math.sign(direction) * Math.min(Math.abs(direction), dt / duration);
+  } else opening += (progress - opening) * (1 - Math.exp(-dt / 157));
   if (Math.abs(progress - opening) < 0.001) opening = progress;
   power += ((shot.value ? 1 : 0) - power) * 0.32;
   const elapsed = welcome ? (performance.now() - welcome) / 1850 : 1;
@@ -286,11 +293,13 @@ async function load(forceFrames = false) {
     )
       throw Error("WebGL2 unavailable");
     const mod = await import("./studio.js");
+    const art = object.value === "books" ? await mod.bookArt() : undefined;
     if (disposed || ticket !== serial || !canvas.value) return;
     next = mod.studio(
       canvas.value,
       object.value,
       Math.min(1360, Math.floor(Math.max(680, innerWidth * devicePixelRatio))),
+      art,
     );
     next.draw();
   } catch {
@@ -316,7 +325,7 @@ async function load(forceFrames = false) {
   studio.draw(0, 0, progress);
   await nextTick();
   scroll();
-  if (!hasWelcomed && progress === 0) {
+  if (!hasWelcomed && progress === 0 && object.value !== "books") {
     hasWelcomed = true;
     demonstrate();
   }
@@ -392,7 +401,12 @@ onBeforeUnmount(() => {
           </div>
           <p>{{ opened ? issue[7] : issue[4] }}</p>
           <div class="start-actions">
-            <button class="trigger" @click="shoot"><Aperture :size="22" />按下快门<span />进入市集</button>
+            <button v-if="object === 'books'" class="trigger" @click="reading = true">
+              <BookOpen :size="21" />{{ opened ? "放大看目录" : "查看高清封面" }}
+            </button>
+            <button v-else class="trigger" @click="shoot">
+              <Aperture :size="22" />按下快门<span />进入市集
+            </button>
             <button v-if="live || isLamp" class="dissect" :aria-pressed="opened" @click="flip">
               <component :is="isLamp ? Lightbulb : Layers3" :size="17" />{{ opened ? issue[9] : issue[8] }}
             </button>
@@ -472,6 +486,7 @@ onBeforeUnmount(() => {
       />
     </div>
   </div>
+  <BookReader v-if="reading" :inside="opened" @close="reading = false" />
   <Teleport to="body"
     ><Transition name="iris"
       ><div v-if="shot" class="shutter">

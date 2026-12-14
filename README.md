@@ -5,7 +5,8 @@
 ## 首页导览
 
 - **片头**　首屏的「重播片头」可从头播放 10.4 秒的动态拼贴。点击画面暂停或继续，按 Esc 或点击右上角跳过。开启站内动效时，每个标签页首次访问播放一次。
-- **八件展品**　用左右按钮切换相机、胶卷、书、磁带、耳机、黑胶、镜头和台灯。可直接打开 [翻书](http://127.0.0.1:5173/#books)、[耳机拆解](http://127.0.0.1:5173/#phones) 或 [拉绳台灯](http://127.0.0.1:5173/#lamp)。展品与在售商品关联，售完后不再展示。聚焦模型后可用左右键旋转、空格触发动作。
+- **八件展品**　用左右按钮切换相机、台灯、专业课教材、磁带、耳机、黑胶、镜头和胶卷。可直接打开 [翻书](http://127.0.0.1:5173/#books)、[耳机拆解](http://127.0.0.1:5173/#phones) 或 [拉绳台灯](http://127.0.0.1:5173/#lamp)。展品与在售商品关联，售完后不再展示。聚焦模型后可用左右键旋转、空格触发动作。
+- **教材预览**　第 3 件展品可「查看高清封面」和作者署名。点击「翻开书页」后可「放大看目录」。三页目录根据实拍照片重新排版，支持点击局部放大、方向键翻页和 Esc 关闭。
 - **日夜切换**　下拉或点击台灯的橙色拉珠，开灯进入夜间，再拉一次回到白天。桌面场景、导航和页脚也能切换，同一浏览器记住选择。
 - **选物胶片**　A 卷向左滚动，B 卷画幅稍小，向右慢滚。鼠标悬停或键盘聚焦时当前卷暂停，两卷均可单独拖动，点选画面可查看商品。「减弱动效」可同时停止两卷自动播放。滚动页面可以展开相机镜组。
 - **校园市集**　初始数据含 26 件商品，首批显示 12 件。点击「显示更多」继续加载，点击「收起」回到首批。搜索、筛选和排序使用 `/api/productssyy/page`，首页展品独立使用 `/api/productssyy/showcase`。
@@ -36,7 +37,7 @@
 需要 PowerShell 7、JDK 21、Maven 3.9、Node.js 24、MySQL 8.4 和可访问的 Nacos。请从仓库根目录执行。
 
 1. 启动本机 MySQL 和 Nacos。开发环境使用 3306 和 8848。保留 Nacos 的客户端通信端口。将 Nacos 账号配置到环境变量 NACOS_USERNAME、NACOS_PASSWORD，或私有文件 `.runtime/nacos-admin.properties` 的 username、password 属性中。
-2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql` 和 `database/forum.sql`。已初始化论坛的旧库只需导入 `database/collection.sql` 补充 16 件样例商品，重复执行保留已有交易状态。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
+2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql` 和 `database/forum.sql`。已经有 26 件样例商品的旧库可单独导入 `database/textbooks.sql`，仅更新仍在售的原版设计书样例，保留订单快照。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
 3. 执行 `mvn verify`，再执行 `pwsh -File scripts/start.ps1 -SecondProduct`。启动前先确认相应端口空闲。服务日志位于 `.runtime`。
 4. 执行 `npm ci --prefix web` 和 `npm run dev --prefix web`。前端转发 /api 到网关。
 5. 管理员用户名为 admin，初始密码来自本机私有配置的 admin 字段。避免在演示或截图中展示该文件。
@@ -61,6 +62,7 @@
 | `node scripts/trade.mjs` | 卖家、管理员、买家三个浏览器会话完成上传、审核、预订和确认 |
 | `node scripts/check.mjs` | 五种视口中的搜索、收藏、商品详情和布局 |
 | `node scripts/exhibits.mjs` | 八件展品的 WebGL 和逐帧交互、展品直达与刷新 |
+| `node scripts/books.mjs` | 五种视口的教材封面、署名、局部放大、三页目录与商品详情 |
 | `node scripts/night.mjs` | 五种视口的拉绳、主题持久化、详情和登录，验证 12 → 24 → 26 → 12 的分页过程 |
 | `node scripts/contrast.mjs` | 昼夜模式下展品翻页按钮的悬停与键盘聚焦，桌面和移动夜间文字及占位符对比度抽查 |
 | `node scripts/studio.mjs` | 触控、拖动、镜头拆解、滚动、模型切换和快门 |
@@ -75,7 +77,7 @@
 
 ## 重新生成展品资源
 
-仓库已包含 WebP 资源。修改模型后，保持本机前端运行，在 `web` 目录依次执行 `node scripts/render.mjs`、`node scripts/frames.mjs` 和 `node scripts/room.mjs`，分别生成商品图、交互帧和桌面场景备用图。仅更新耳机时可用 `node scripts/render.mjs phones` 和 `node scripts/frames.mjs phones phones-open phones-split`。
+仓库已包含 WebP 资源。修改模型后，保持本机前端运行，在 `web` 目录依次执行 `node scripts/render.mjs`、`node scripts/frames.mjs` 和 `node scripts/room.mjs`，分别生成商品图、交互帧和桌面场景备用图。仅更新耳机时可用 `node scripts/render.mjs phones` 和 `node scripts/frames.mjs phones phones-open phones-split`。更新教材时依次执行 `node scripts/render.mjs books`、`node scripts/frames.mjs books books-open books-split` 和 `node scripts/room.mjs`。
 
 ## 部署边界
 
