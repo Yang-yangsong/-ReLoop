@@ -10,13 +10,13 @@ CREATE TABLE IF NOT EXISTS sys_user (
 );
 -- 展示账号不可登录，真实管理员由用户服务按本地配置创建。
 INSERT IGNORE INTO sys_user (id,username,nickname,password_hash)
-VALUES (1,'studio','拾光编辑部','!'), (2,'mori','森森','!'), (3,'tang','小唐','!'), (4,'nana','南南','!');
+VALUES (1,'studio','转场编辑部','!'), (2,'mori','森森','!'), (3,'tang','小唐','!'), (4,'nana','南南','!');
 
 USE reloop_product;
 CREATE TABLE IF NOT EXISTS product_category (
   id BIGINT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(20) NOT NULL UNIQUE
 );
-INSERT IGNORE INTO product_category VALUES (1,'数码'),(2,'书籍'),(3,'生活'),(4,'运动'),(5,'穿搭'),(6,'兴趣');
+INSERT IGNORE INTO product_category VALUES (1,'数码'),(2,'书籍'),(3,'生活'),(4,'运动'),(5,'穿搭'),(6,'兴趣'),(7,'影像');
 CREATE TABLE IF NOT EXISTS product (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   seller_id BIGINT NOT NULL,
@@ -43,13 +43,21 @@ CREATE TABLE IF NOT EXISTS product_transition (
 );
 INSERT IGNORE INTO product(id,seller_id,category_id,name,description,price,image,quality,location,status) VALUES
 (1,2,1,'头戴式降噪耳机 · 橘色','耳罩柔软，图书馆自习用过几次。带原装收纳袋和充电线，见面可以试听。',269,'phones','九成新','图书馆南门','ON_SALE'),
-(2,3,1,'复古银黑便携相机','小巧的随身相机，快门和闪光灯正常。附电池和腕带，适合记录校园生活。',428,'camera','九成新','东区食堂','ON_SALE'),
+(2,3,7,'复古银黑便携相机','小巧的随身相机，快门和闪光灯正常。附电池和腕带，适合记录校园生活。',428,'camera','九成新','东区食堂','ON_SALE'),
 (3,4,5,'帆布双肩包 · 苔藓绿','可以装下 14 寸电脑，侧袋能放水杯，肩带可调。有轻微使用痕迹。',68,'bag','八成新','教学楼下','ON_SALE'),
 (4,2,2,'设计基础书籍三册','个人收藏的设计书，少量铅笔笔记，三本一起出。',45,'books','九成新','图书馆','ON_SALE'),
 (5,3,3,'奶油白蘑菇台灯','暖光阅读灯，宿舍搬家闲置，灯罩没有划痕。',59,'lamp','几乎全新','西区宿舍','ON_SALE'),
 (6,4,4,'室内训练篮球','七号球，抓握感很好，毕业带不走了。',79,'ball','八成新','体育馆','ON_SALE'),
 (7,3,6,'黑胶唱片与纸套','唱片收藏，纸套边缘有些磨损，可以当面检查。',39,'vinyl','九成新','艺术楼','ON_SALE'),
 (8,4,3,'大容量随行杯 · 海盐蓝','抽奖得到的保温杯，未使用。',35,'cup','全新','东区食堂','ON_SALE');
+
+-- 影像专题。仅当标题不存在时插入，兼容已经创建订单的旧开发库。
+INSERT INTO product(seller_id,category_id,name,description,price,image,quality,location,status)
+SELECT 3,7,'手动定焦镜头 50mm F1.8','金属镜身，手动对焦顺畅，镜片通透。附前后盖，欢迎带机身当面试镜。',315,'lens','九成新','艺术楼门口','ON_SALE'
+WHERE NOT EXISTS (SELECT 1 FROM product WHERE name='手动定焦镜头 50mm F1.8');
+INSERT INTO product(seller_id,category_id,name,description,price,image,quality,location,status)
+SELECT 4,7,'日光彩负胶卷 400','35 mm 彩色负片，36 张，未拆封，适合晴天出游。',55,'film','全新','图书馆西门','ON_SALE'
+WHERE NOT EXISTS (SELECT 1 FROM product WHERE name='日光彩负胶卷 400');
 
 USE reloop_order;
 CREATE TABLE IF NOT EXISTS trade_order (

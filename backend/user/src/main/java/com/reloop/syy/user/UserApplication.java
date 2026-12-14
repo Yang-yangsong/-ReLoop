@@ -9,7 +9,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableFeignClients
 @SpringBootApplication(scanBasePackages = "com.reloop.syy")
 public class UserApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(UserApplication.class, args);
-    }
+
+  public static void main(String[] args) {
+    SpringApplication.run(UserApplication.class, args);
+  }
 }

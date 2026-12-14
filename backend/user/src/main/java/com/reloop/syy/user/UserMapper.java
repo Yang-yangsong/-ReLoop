@@ -1,28 +1,33 @@
 package com.reloop.syy.user;
 
-import org.apache.ibatis.annotations.*;
 import java.util.List;
+import org.apache.ibatis.annotations.*;
 
 @Mapper
 interface UserMapper {
-    record User(long id,String username,String nickname,String role,boolean enabled) {}
-    record Account(long id,String passwordHash) {}
+  record User(long id, String username, String nickname, String role, boolean enabled) {}
 
-    @Select("SELECT id,username,nickname,role,enabled FROM sys_user WHERE id=#{id}")
-    User get(long id);
+  record Account(long id, String passwordHash) {}
 
-    @Select("SELECT id,password_hash FROM sys_user WHERE username=#{name}")
-    Account account(String name);
+  @Select("SELECT id,username,nickname,role,enabled FROM sys_user WHERE id=#{id}")
+  User get(long id);
 
-    @Insert("INSERT INTO sys_user(username,nickname,password_hash,role) VALUES(#{name},#{nick},#{hash},#{role})")
-    void create(String name,String nick,String hash,String role);
+  @Select("SELECT id,password_hash FROM sys_user WHERE username=#{name}")
+  Account account(String name);
 
-    @Update("UPDATE sys_user SET nickname=#{nick} WHERE id=#{id}")
-    void edit(long id,String nick);
+  @Insert(
+    "INSERT INTO sys_user(username,nickname,password_hash,role) VALUES(#{name},#{nick},#{hash},#{role})"
+  )
+  void create(String name, String nick, String hash, String role);
 
-    @Update("UPDATE sys_user SET enabled=#{enabled} WHERE id=#{id} AND role='USER'")
-    int status(long id,boolean enabled);
+  @Update("UPDATE sys_user SET nickname=#{nick} WHERE id=#{id}")
+  void edit(long id, String nick);
 
-    @Select("SELECT id,username,nickname,role,enabled FROM sys_user ORDER BY id DESC LIMIT 100 OFFSET #{offset}")
-    List<User> list(int offset);
+  @Update("UPDATE sys_user SET enabled=#{enabled} WHERE id=#{id} AND role='USER'")
+  int status(long id, boolean enabled);
+
+  @Select(
+    "SELECT id,username,nickname,role,enabled FROM sys_user ORDER BY id DESC LIMIT 100 OFFSET #{offset}"
+  )
+  List<User> list(int offset);
 }
