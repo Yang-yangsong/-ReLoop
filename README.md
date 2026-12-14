@@ -1,6 +1,13 @@
 # 转场 TAKE TWO
 
-一个以影像为首期主题的校园二手市集。拖动相机查看机身，点击镜头展开镜组，按快门进入市集。支持桌面和移动浏览器，启用减少动态效果或无法加载 WebGL 时使用静态渲染图。
+一个以影像为首期主题的校园二手市集。拖动相机查看机身，点击镜头展开镜组，按快门进入市集。支持桌面和移动浏览器。系统选择减少动态效果时保留手动交互，用户可在首屏开启动效。WebGL 不可用时相机使用预渲染的转动和拆解帧。
+
+## 首页导览
+
+- **片头**　首屏的「重播片头」可从头播放 10.4 秒的动态拼贴。点击画面暂停或继续，按 Esc 或点击右上角跳过。开启站内动效时，每个标签页首次访问播放一次。
+- **选物胶片**　可拖动、暂停和逐格浏览，点击图片打开对应商品。滚动页面可以展开相机镜组。
+- **场景选物**　转动桌面视角、切换昼夜、控制唱片转动。点击物件标记可查看在售商品和价格。唱片仅作视觉展示。
+- **校园论坛**　支持按话题查看帖子、关联在售商品、回复和点赞。作者与管理员可删除内容。便签中的打字和点击为前端演示，不会向论坛发送数据。
 
 ## 本地体验
 
@@ -16,7 +23,7 @@
 | --- | --- | --- | --- |
 | 网关 | 8090 | 统一路由与请求跟踪 | 无 |
 | 用户服务 | 8091 | /api/userssyy | reloop_user |
-| 商品服务 | 8092、8094 | /api/productssyy、/api/categoriessyy | reloop_product |
+| 商品服务 | 8092、8094 | /api/productssyy、/api/categoriessyy、/api/forumsyy | reloop_product |
 | 订单服务 | 8093 | /api/orderssyy | reloop_order |
 
 三个服务通过 Nacos 注册至 RELOOP 分组。OpenFeign 按服务名调用，LoadBalancer 选择实例。内部商品锁定和用户状态核验不提供公网网关路由。商品图片位于本机 uploads，两个商品进程共用该目录。收藏保存在当前浏览器，并按账号区分。
@@ -26,7 +33,7 @@
 需要 PowerShell 7、JDK 21、Maven 3.9、Node.js 24、MySQL 8.4 和可访问的 Nacos。请从仓库根目录执行。
 
 1. 启动本机 MySQL 和 Nacos。开发环境使用 3306 和 8848。保留 Nacos 的客户端通信端口。将 Nacos 账号配置到环境变量 NACOS_USERNAME、NACOS_PASSWORD，或私有文件 `.runtime/nacos-admin.properties` 的 username、password 属性中。
-2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并导入 `database/schema.sql`。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
+2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql` 和 `database/forum.sql`。旧版本升级时仅需补充导入论坛脚本。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
 3. 执行 `mvn verify`，再执行 `pwsh -File scripts/start.ps1 -SecondProduct`。启动前先确认相应端口空闲。服务日志位于 `.runtime`。
 4. 执行 `npm ci --prefix web` 和 `npm run dev --prefix web`。前端转发 /api 到网关。
 5. 管理员用户名为 admin，初始密码来自本机私有配置的 admin 字段。避免在演示或截图中展示该文件。
@@ -44,11 +51,16 @@
 | --- | --- |
 | `mvn verify` | 三个业务模块共 12 项单元测试 |
 | `node tests/market.mjs` | 53 次 HTTP 请求，包含 12 路并发抢购、越权、重复请求、状态与价格校验 |
+| `node tests/forum.mjs` | 双账号论坛接口、幂等点赞与权限隔离 |
 | `pwsh -File tests/outage.ps1` | 临时隔离订单实例，模拟商品端不可达，检查 503 和数据库恢复结果 |
 | `cd web` 后执行 `node scripts/docs.mjs` | 三组 Swagger 文档与真实分类请求 |
 | `node scripts/trade.mjs` | 卖家、管理员、买家三个浏览器会话完成上传、审核、预订和确认 |
 | `node scripts/check.mjs` | 五种视口中的搜索、收藏、商品详情和布局 |
 | `node scripts/studio.mjs` | 触控、拖动、镜头拆解、滚动、模型切换和快门 |
+| `node scripts/motion.mjs` | 减少动态效果偏好、WebGL 与逐帧模式、胶片暂停 |
+| `node scripts/opening.mjs` | 横竖屏片头、重播、跳过、无进度条 |
+| `node scripts/tour.mjs` | 3D 场景热点、昼夜、论坛打字演示 |
+| `node scripts/board.mjs` | 浏览器发布、关联商品、评论、撤回 |
 | `npm run build` | TypeScript 类型检查与生产构建 |
 
 ## 部署边界

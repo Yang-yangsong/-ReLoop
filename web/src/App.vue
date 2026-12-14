@@ -24,10 +24,13 @@ import {
   LogOut,
   Check,
   ImagePlus,
+  MessageCircle,
   Store,
   RefreshCw,
 } from "lucide-vue-next";
 import { motion, jump } from "./motion";
+import Room from "./Room.vue";
+import Board from "./Board.vue";
 import Feature from "./Feature.vue";
 import {
   type Item,
@@ -310,7 +313,9 @@ onMounted(init);
     <div class="wrap bar">
       <button class="logo" @click="home"><img src="/take-two.svg" alt="" />转场 <b>TAKE TWO</b></button>
       <nav class="desk">
-        <button class="active" @click="browse">逛市集</button><button @click="go('favorites')">收藏</button
+        <button class="active" @click="browse">逛市集</button
+        ><button class="to-room" @click="jump('room')">场景选物</button
+        ><button @click="jump('forum')">校园论坛</button><button @click="go('favorites')">收藏</button
         ><button @click="orders">订单</button>
       </nav>
       <form class="search" @submit.prevent="search">
@@ -332,6 +337,7 @@ onMounted(init);
   </header>
   <main class="wrap">
     <Feature :items="featured" @browse="browse" @detail="detail" />
+    <Room :items="featured" @detail="detail" />
     <section id="market">
       <div class="sectionTitle">
         <h2>{{ query ? "搜索结果" : "校园市集" }}<span v-if="!query">THE MARKET</span></h2>
@@ -393,13 +399,15 @@ onMounted(init);
       </div>
       <button v-if="more" class="light load" :disabled="busy" @click="load(true)">再看看</button>
     </section>
+    <Board :items="featured" @detail="detail" @login="go('login')" />
   </main>
   <footer class="wrap">
     <div class="logo"><img src="/take-two.svg" alt="" />转场 <b>TAKE TWO</b></div>
     <span>校园面交 · 模拟交易</span><button @click="home">回到顶部 <ArrowUp :size="16" /></button>
   </footer>
   <nav class="bottom">
-    <button @click="home"><Store />市集</button><button @click="go('favorites')"><Heart />收藏</button>
+    <button @click="browse"><Store />市集</button
+    ><button @click="jump('forum')"><MessageCircle />论坛</button>
     <button class="add" @click="sell()"><Plus />发布</button>
     <button @click="orders"><ShoppingBag />订单</button
     ><button @click="go('account')"><UserRound />我的</button>

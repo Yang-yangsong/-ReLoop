@@ -840,3 +840,36 @@ h4 {
     }
   }
 }
+.desk {
+  white-space: nowrap;
+  margin-left: 1%;
+  gap: clamp(16px, 1.7vw, 36px);
+}
+@media (max-width: 1150px) {
+  .desk .to-room {
+    display: none;
+  }
+  .top .bar {
+    gap: 14px;
+  }
+  .desk {
+    gap: 14px;
+    margin: 0;
+  }
+}
+@media (max-width: 940px) {
+  .desk button:nth-last-child(-n + 2) {
+    display: none;
+  }
+  .desk .active {
+    display: flex;
+  }
+  .top .bar .search {
+    width: 23vw;
+  }
+}
+@media (max-width: 720px) {
+  .top .bar .search {
+    width: auto;
+  }
+}
