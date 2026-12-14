@@ -1,0 +1,56 @@
+# 转场 TAKE TWO
+
+一个以影像为首期主题的校园二手市集。拖动相机查看机身，点击镜头展开镜组，按快门进入市集。支持桌面和移动浏览器，启用减少动态效果或无法加载 WebGL 时使用静态渲染图。
+
+## 本地体验
+
+- [转场首页](http://127.0.0.1:5173/) 可匿名浏览，注册后可以发布商品、预订和确认面交。
+- [Swagger UI](http://127.0.0.1:8090/swagger-ui/index.html) 可在 Users、Products、Orders 之间切换。使用登录接口返回的 token 在 Authorize 中授权。
+- 普通用户可同时买卖。管理员在个人中心进入市集管理。仅模拟交易，无真实支付。
+
+## 工程
+
+使用 JDK 21、Maven、Spring Boot 3.5.16、Spring Cloud 2025.0.3、Spring Cloud Alibaba 2025.0.0.0、MyBatis 和 MySQL 8.4。前端使用 Vue 3、TypeScript、Vite 和 Three.js。仓库和内部服务沿用 reloop 标识，产品名为转场。
+
+| 组件 | 本机端口 | 业务路径 | 独立数据库 |
+| --- | --- | --- | --- |
+| 网关 | 8090 | 统一路由与请求跟踪 | 无 |
+| 用户服务 | 8091 | /api/userssyy | reloop_user |
+| 商品服务 | 8092、8094 | /api/productssyy、/api/categoriessyy | reloop_product |
+| 订单服务 | 8093 | /api/orderssyy | reloop_order |
+
+三个服务通过 Nacos 注册至 RELOOP 分组。OpenFeign 按服务名调用，LoadBalancer 选择实例。内部商品锁定和用户状态核验不提供公网网关路由。商品图片位于本机 uploads，两个商品进程共用该目录。收藏保存在当前浏览器，并按账号区分。
+
+## Windows 首次启动
+
+需要 PowerShell 7、JDK 21、Maven 3.9、Node.js 24、MySQL 8.4 和可访问的 Nacos。请从仓库根目录执行。
+
+1. 启动本机 MySQL 和 Nacos。开发环境使用 3306 和 8848。保留 Nacos 的客户端通信端口。将 Nacos 账号配置到环境变量 NACOS_USERNAME、NACOS_PASSWORD，或私有文件 `.runtime/nacos-admin.properties` 的 username、password 属性中。
+2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并导入 `database/schema.sql`。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
+3. 执行 `mvn verify`，再执行 `pwsh -File scripts/start.ps1 -SecondProduct`。启动前先确认相应端口空闲。服务日志位于 `.runtime`。
+4. 执行 `npm ci --prefix web` 和 `npm run dev --prefix web`。前端转发 /api 到网关。
+5. 管理员用户名为 admin，初始密码来自本机私有配置的 admin 字段。避免在演示或截图中展示该文件。
+6. 停止应用使用 `pwsh -File scripts/stop.ps1`。该脚本仅处理本仓库记录的 Java 进程。前端在运行终端按 Ctrl+C 结束。
+
+## 交易一致性
+
+订单先落库并记录请求标识。商品服务按在售状态条件更新，同一事务写入订单归属和名称、价格快照。取消和售出同时校验商品号与订单号。请求超时保留中间态，后台核对商品端记录后恢复。未成功创建的订单会封存请求号，防止迟到的加锁请求占用商品。相同买方重试时应复用 Idempotency-Key。
+
+## 验证
+
+以下联调脚本会在本地开发库建立测试账号、商品与订单。请使用开发环境执行。浏览器脚本默认调用本机 Edge。
+
+| 命令 | 覆盖内容 |
+| --- | --- |
+| `mvn verify` | 三个业务模块共 12 项单元测试 |
+| `node tests/market.mjs` | 53 次 HTTP 请求，包含 12 路并发抢购、越权、重复请求、状态与价格校验 |
+| `pwsh -File tests/outage.ps1` | 临时隔离订单实例，模拟商品端不可达，检查 503 和数据库恢复结果 |
+| `cd web` 后执行 `node scripts/docs.mjs` | 三组 Swagger 文档与真实分类请求 |
+| `node scripts/trade.mjs` | 卖家、管理员、买家三个浏览器会话完成上传、审核、预订和确认 |
+| `node scripts/check.mjs` | 五种视口中的搜索、收藏、商品详情和布局 |
+| `node scripts/studio.mjs` | 触控、拖动、镜头拆解、滚动、模型切换和快门 |
+| `npm run build` | TypeScript 类型检查与生产构建 |
+
+## 部署边界
+
+当前为本机开发版。公开部署前要替换演示配置，隔离 Swagger 与 Nacos 管理面，配置 HTTPS、上传限额和持久化存储，验证 2 核 2 GB 主机实际可用内存。无需将本地数据库、凭据、图片或测试日志提交至仓库。

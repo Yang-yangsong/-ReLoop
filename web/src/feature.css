@@ -846,6 +846,21 @@
     max-width: 170px;
   }
 }
+@media (max-width: 380px) {
+  .edition span,
+  .edition em {
+    display: none;
+  }
+  .edition {
+    letter-spacing: 0;
+  }
+  .kicker em {
+    width: 16px;
+  }
+  .story {
+    --view: 545px;
+  }
+}
 @media (max-width: 365px) {
   .intro p {
     font-size: 11px;

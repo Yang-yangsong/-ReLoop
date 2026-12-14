@@ -21,6 +21,17 @@ try {
     const rect = await page.locator(".instrument").boundingBox();
     const cx = rect.x + rect.width / 2,
       cy = rect.y + rect.height / 2;
+    const modelSize = await page.locator("canvas").evaluate((e) => e.clientWidth);
+    const tap = (x, y) => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    await tap(cx - modelSize * 0.115, cy + modelSize * 0.098);
+    await page.locator(".frame.split").waitFor();
+    await page.getByText("合上镜头", { exact: true }).click();
+    await page.waitForTimeout(700);
+    await tap(cx - modelSize * 0.105, cy - modelSize * 0.232);
+    await page.waitForTimeout(880);
+    assert((await page.locator("#market").boundingBox()).y < height / 2, "Model shutter must enter market");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(800);
     if (mobile) {
       const cdp = await page.context().newCDPSession(page);
       const touch = (type, x) =>

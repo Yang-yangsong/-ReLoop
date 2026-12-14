@@ -536,6 +536,10 @@ export function studio(canvas, kind, size) {
   }
   function target(u, v) {
     if (kind !== "camera") return "";
+    // 机顶按钮很薄。其投影周围保留触屏命中区，避免相机随指针偏转后点空。
+    const release = new T.Vector3(-0.5, 1.25, 0).applyMatrix4(object.matrixWorld).project(camera);
+    const up = new T.Vector3(0, 1, 0).transformDirection(object.matrixWorld);
+    if (up.z > 0 && Math.hypot(u * 2 - 1 - release.x, 1 - v * 2 - release.y) < 0.122) return "shutter";
     const ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(u * 2 - 1, 1 - v * 2), camera);
     const hit = ray.intersectObject(object, true).find((h) => h.object.visible);
