@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch } from "vue";
+import Reel from "./Reel.vue";
+import { motion, toggleMotion } from "./motion";
+import { turntable } from "./turntable";
+import { nextTick, computed, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import {
+  Play,
+  Pause,
   Aperture,
   ArrowUpRight,
   ArrowDown,
@@ -11,7 +16,7 @@ import {
   Layers3,
   RotateCcw,
 } from "lucide-vue-next";
-import { type Item, photo, price, colors, objects } from "./api";
+import { type Item, photo, price } from "./api";
 const props = defineProps<{ items: Item[] }>();
 const emit = defineEmits<{ detail: [Item]; browse: [] }>();
 const slides = computed(() =>
@@ -19,12 +24,7 @@ const slides = computed(() =>
     .map((key) => props.items.find((i) => i.image === key))
     .filter((i): i is Item => !!i),
 );
-const roll = computed(() => {
-  const all = props.items.slice(0, 14);
-  return all.length
-    ? Array.from({ length: Math.max(16, all.length) }, (_, i) => all[(i + 1) % all.length])
-    : [];
-});
+const travel = ref(0);
 const at = ref(0);
 const active = computed(() => slides.value[at.value % slides.value.length]);
 const object = computed(() => active.value?.image || "camera");
@@ -63,13 +63,31 @@ let timer: number,
   resetTimer: number,
   downY = 0,
   downAt = 0;
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const renderer = ref("loading");
+let welcome = 0,
+  hasWelcomed = false;
+function demonstrate() {
+  if (!motion.value || !live.value || !visible) return;
+  welcome = performance.now();
+  draw();
+}
+function useFrames() {
+  if (renderer.value === "webgl") load(true);
+}
 function clamp(n: number) {
   return Math.max(0, Math.min(1, n));
 }
 function update() {
   raf = 0;
-  if (!studio || !visible || document.hidden || reduce.matches) return;
+  if (!studio || !visible || document.hidden) return;
+  if (!motion.value) {
+    velocity = tx = ty = 0;
+    turn = angle;
+    tilt = 0;
+    opening = progress;
+    studio.draw(turn, 0, progress);
+    return;
+  }
   if (anchor === null && Math.abs(velocity) > 0.0004) {
     angle += velocity;
     velocity *= 0.895;
@@ -78,7 +96,10 @@ function update() {
   tilt += (ty - tilt) * 0.135;
   opening += (progress - opening) * 0.132;
   power += ((shot.value ? 1 : 0) - power) * 0.32;
-  studio.draw(turn, tilt, opening, power);
+  const elapsed = welcome ? (performance.now() - welcome) / 1850 : 1;
+  const sweep = elapsed < 1 ? Math.sin(Math.PI * elapsed) ** 2 : 0;
+  studio.draw(turn + sweep * 0.93, tilt + sweep * 0.14, opening, power);
+  if (elapsed < 1) draw();
   if (
     Math.abs(turn - angle - tx) +
       Math.abs(ty - tilt) +
@@ -94,6 +115,7 @@ function draw() {
 }
 function hover(e: PointerEvent) {
   if (!frameRef.value || !live.value) return;
+  if (!motion.value && anchor === null) return;
   const rect = frameRef.value.getBoundingClientRect();
   if (anchor !== null) {
     const next = base + (e.clientX - anchor) * 0.012;
@@ -109,6 +131,7 @@ function hover(e: PointerEvent) {
 }
 function start(e: PointerEvent) {
   if (!studio) return;
+  welcome = 0;
   downY = e.clientY;
   downAt = performance.now();
   velocity = 0;
@@ -146,14 +169,15 @@ function end() {
   draw();
 }
 function apply(t: number) {
+  welcome = 0;
   progress = isCamera.value ? t : 0;
-  story.value?.style.setProperty("--travel", Math.round(285 * progress) + "px");
+  travel.value = Math.round(285 * progress);
   split.value = progress > 0.45;
   frameRef.value?.style.setProperty("--open", String(progress));
   draw();
 }
 function scroll() {
-  if (!story.value || !frameRef.value || !live.value || !isCamera.value) return;
+  if (!motion.value || !story.value || !frameRef.value || !live.value || !isCamera.value) return;
   const r = story.value.getBoundingClientRect();
   const range = r.height - (frameRef.value.parentElement?.offsetHeight || 0);
   const ratio = clamp(-r.top / Math.max(1, range));
@@ -180,7 +204,7 @@ function reset() {
 }
 function shoot() {
   if (shot.value) return;
-  if (reduce.matches) {
+  if (!motion.value) {
     emit("browse");
     return;
   }
@@ -196,33 +220,72 @@ function shoot() {
     }, 380);
   }, 380);
 }
-async function load() {
+async function load(forceFrames = false) {
   const ticket = ++serial;
   live.value = false;
   studio?.dispose();
   studio = undefined;
   turn = tilt = opening = scrollProgress = 0;
   reset();
-  if (disposed || reduce.matches || !visible || !canvas.value) return;
+  if (disposed || !visible || !canvas.value) return;
+  let next: Awaited<ReturnType<typeof turntable>> | ReturnType<(typeof import("./studio.js"))["studio"]>;
+  let mode = "webgl";
   try {
+    if (
+      forceFrames ||
+      !canvas.value.getContext("webgl2", { alpha: true, antialias: true, preserveDrawingBuffer: true })
+    )
+      throw Error("WebGL2 unavailable");
     const mod = await import("./studio.js");
     if (disposed || ticket !== serial || !canvas.value) return;
-    studio = mod.studio(
+    next = mod.studio(
       canvas.value,
       object.value,
       Math.min(1360, Math.floor(Math.max(680, innerWidth * devicePixelRatio))),
     );
-    studio.draw();
-    live.value = true;
-    requestAnimationFrame(scroll);
+    next.draw();
   } catch {
-    live.value = false;
+    if (disposed || ticket !== serial) return;
+    mode = "frames";
+    renderer.value = mode;
+    await nextTick();
+    if (!canvas.value) return;
+    try {
+      next = await turntable(canvas.value, object.value);
+    } catch {
+      if (ticket === serial) renderer.value = "failed";
+      return;
+    }
+  }
+  if (disposed || ticket !== serial) {
+    next.dispose();
+    return;
+  }
+  studio = next;
+  renderer.value = mode;
+  live.value = true;
+  studio.draw();
+  await nextTick();
+  scroll();
+  if (!hasWelcomed && progress === 0) {
+    hasWelcomed = true;
+    demonstrate();
   }
 }
 function step(by: number) {
   at.value = (at.value + by + slides.value.length) % slides.value.length;
 }
-watch(object, load, { flush: "post" });
+watch(object, () => load(), { flush: "post" });
+watch(motion, async (on) => {
+  await nextTick();
+  if (on) {
+    scroll();
+    demonstrate();
+  } else {
+    welcome = 0;
+    draw();
+  }
+});
 onMounted(() => {
   observer = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
@@ -235,7 +298,6 @@ onMounted(() => {
   if (frameRef.value) observer.observe(frameRef.value);
   window.addEventListener("scroll", scroll, { passive: true });
   window.addEventListener("resize", scroll);
-  reduce.addEventListener("change", load);
 });
 onBeforeUnmount(() => {
   disposed = true;
@@ -246,11 +308,10 @@ onBeforeUnmount(() => {
   studio?.dispose();
   window.removeEventListener("scroll", scroll);
   window.removeEventListener("resize", scroll);
-  reduce.removeEventListener("change", load);
 });
 </script>
 <template>
-  <div ref="story" class="story" :class="{ extended: live && isCamera }">
+  <div ref="story" class="story" :class="{ extended: motion && live && isCamera }" :data-renderer="renderer">
     <div class="pin">
       <section
         ref="frameRef"
@@ -309,7 +370,13 @@ onBeforeUnmount(() => {
               :class="{ hidden: live }"
               draggable="false"
             />
-            <canvas ref="canvas" :class="{ hidden: !live }" aria-hidden="true" />
+            <canvas
+              ref="canvas"
+              :key="renderer === 'frames' ? 'frames' : 'gl'"
+              @webglcontextlost.prevent="useFrames"
+              :class="{ hidden: !live }"
+              aria-hidden="true"
+            />
           </div>
           <div class="model-tools" v-if="live">
             <button @click="rotate(1.4)" aria-label="旋转模型"><Rotate3d :size="17" />拖动旋转</button>
@@ -317,7 +384,11 @@ onBeforeUnmount(() => {
           </div>
           <div class="part" v-if="split"><span />01 / OPTICS</div>
         </div>
-        <div class="edition">VOL. 01 <em /> <span>ON FILM</span></div>
+        <button class="edition motion-toggle" :aria-pressed="motion" @click="toggleMotion">
+          <component :is="motion ? Pause : Play" :size="13" fill="currentColor" />
+          {{ motion ? "减弱动效" : "开启动效" }}
+        </button>
+        <button v-if="renderer === 'failed'" class="model-tools" @click="load(true)">重新加载模型</button>
         <div class="framefoot">
           <button class="down" @click="emit('browse')"><ArrowDown :size="17" /><span>下滑探索</span></button>
           <button class="ticket" v-if="active" @click="emit('detail', active)">
@@ -333,22 +404,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </section>
-      <div class="roll" v-if="roll.length" aria-label="市集胶片预览">
-        <div class="roll-track">
-          <button
-            v-for="(p, i) in roll"
-            :key="i"
-            :style="{ background: colors[p.image] || '#ebe4df' }"
-            :tabindex="i < items.length ? 0 : -1"
-            :aria-label="'查看' + p.name"
-            @click="emit('detail', p)"
-          >
-            <img :src="photo(p.image)" :class="{ real: !objects.includes(p.image) }" alt="" /><b
-              >{{ String(i + 1).padStart(2, "0") }}A</b
-            >
-          </button>
-        </div>
-      </div>
+      <Reel v-if="items.length" :items="items" :offset="travel" @detail="(p) => emit('detail', p)" />
     </div>
   </div>
   <Teleport to="body"

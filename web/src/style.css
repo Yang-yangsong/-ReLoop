@@ -822,7 +822,7 @@ h4 {
     font-size: 13px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+.quiet {
   *,
   *::before,
   *::after {
@@ -832,7 +832,7 @@ h4 {
   }
 }
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+  @media screen {
     article {
       animation: rise linear both;
       animation-timeline: view();

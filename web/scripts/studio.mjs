@@ -8,20 +8,24 @@ try {
     [768, 1024],
   ]) {
     const mobile = width < 700;
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile });
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: mobile,
+      reducedMotion: "no-preference",
+    });
     page.setDefaultTimeout(9000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:5173");
-    await page.locator("canvas:not(.hidden)").waitFor();
+    await page.locator(".instrument canvas:not(.hidden)").waitFor();
     await page.locator(".ticket").waitFor();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(2150);
     const save = (mode) => page.screenshot({ path: "../.runtime/" + mode + "-" + width + ".png" });
     await save("take");
     const rect = await page.locator(".instrument").boundingBox();
     const cx = rect.x + rect.width / 2,
       cy = rect.y + rect.height / 2;
-    const modelSize = await page.locator("canvas").evaluate((e) => e.clientWidth);
+    const modelSize = await page.locator(".instrument canvas").evaluate((e) => e.clientWidth);
     const tap = (x, y) => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
     await tap(cx - modelSize * 0.115, cy + modelSize * 0.098);
     await page.locator(".frame.split").waitFor();

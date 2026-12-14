@@ -27,6 +27,7 @@ import {
   Store,
   RefreshCw,
 } from "lucide-vue-next";
+import { motion, jump } from "./motion";
 import Feature from "./Feature.vue";
 import {
   type Item,
@@ -119,7 +120,7 @@ function heart(id: number) {
 }
 function browse() {
   document.getElementById("market")?.scrollIntoView({
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    behavior: motion.value ? "smooth" : "instant",
   });
 }
 function search() {
@@ -136,7 +137,7 @@ function reset() {
 }
 function home() {
   reset();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: motion.value ? "smooth" : "instant" });
 }
 async function action(fn: () => Promise<void>) {
   if (working.value) return;
