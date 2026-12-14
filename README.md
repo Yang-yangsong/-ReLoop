@@ -54,6 +54,7 @@
 | `node tests/forum.mjs` | 双账号论坛接口、幂等点赞与权限隔离 |
 | `pwsh -File tests/outage.ps1` | 临时隔离订单实例，模拟商品端不可达，检查 503 和数据库恢复结果 |
 | `cd web` 后执行 `node scripts/docs.mjs` | 三组 Swagger 文档与真实分类请求 |
+| `node scripts/spread.mjs` | 站内排序菜单、商品翻页与缩放、通行证相机、注册后返回预订 |
 | `node scripts/trade.mjs` | 卖家、管理员、买家三个浏览器会话完成上传、审核、预订和确认 |
 | `node scripts/check.mjs` | 五种视口中的搜索、收藏、商品详情和布局 |
 | `node scripts/studio.mjs` | 触控、拖动、镜头拆解、滚动、模型切换和快门 |

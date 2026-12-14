@@ -143,7 +143,8 @@
   --sun: #698b92;
   background: #dee3de;
 }
-.frame::after {
+.frame::after,
+.print-grain::after {
   content: "";
   position: absolute;
   pointer-events: none;

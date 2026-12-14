@@ -6,11 +6,8 @@ import {
   Plus,
   UserRound,
   MapPin,
-  ArrowUpRight,
   ArrowUp,
-  ArrowDownUp,
   X,
-  ChevronDown,
   Package,
   ShoppingBag,
   BookOpen,
@@ -29,6 +26,9 @@ import {
   RefreshCw,
 } from "lucide-vue-next";
 import { motion, jump } from "./motion";
+import CampusPass from "./CampusPass.vue";
+import ItemSpread from "./ItemSpread.vue";
+import MarketSort from "./MarketSort.vue";
 import Room from "./Room.vue";
 import Board from "./Board.vue";
 import Feature from "./Feature.vue";
@@ -90,9 +90,8 @@ const note = ref(""),
   error = ref(""),
   working = ref(false),
   modal = ref<HTMLDialogElement>();
-const username = ref(""),
-  password = ref(""),
-  nickname = ref(""),
+const selection = ref<Item[]>([]);
+const nickname = ref(""),
   editing = ref<number>(),
   tab = ref("buy");
 const blank = () => ({
@@ -166,7 +165,6 @@ function close() {
   modal.value?.close();
   panel.value = null;
   error.value = "";
-  password.value = "";
   returnTo.value = undefined;
 }
 function ensure(next: Panel) {
@@ -175,7 +173,8 @@ function ensure(next: Panel) {
   show("login");
   return false;
 }
-function detail(p: Item) {
+function detail(p: Item, source: Item[] = featured.value) {
+  selection.value = source.some((i) => i.id === p.id) ? source : [p];
   selected.value = p;
   show("detail");
 }
@@ -197,7 +196,6 @@ function sell(p?: Item) {
   show("sell");
 }
 async function open(name: Panel) {
-  if (name === "login") username.value = "";
   if (name === "sell") {
     sell();
     return;
@@ -233,9 +231,8 @@ async function open(name: Panel) {
 function go(name: Panel) {
   action(() => open(name));
 }
-function auth() {
+function auth(body: { username: string; password: string }) {
   action(async () => {
-    const body = { username: username.value.trim(), password: password.value };
     if (panel.value === "register") await api(U + "/register", "POST", body);
     const login = await api<Login>(U + "/login", "POST", body);
     setLogin(login);
@@ -349,13 +346,15 @@ onMounted(async () => {
     <section id="market">
       <div class="sectionTitle">
         <h2>{{ query ? "搜索结果" : "校园市集" }}<span v-if="!query">THE MARKET</span></h2>
-        <label class="sort"
-          ><ArrowDownUp :size="16" /><select v-model="sort" aria-label="商品排序" @change="load()">
-            <option value="new">最新发布</option>
-            <option value="low">价格从低到高</option>
-            <option value="high">价格从高到低</option></select
-          ><ChevronDown :size="15"
-        /></label>
+        <MarketSort
+          :value="sort"
+          @change="
+            (value) => {
+              sort = value;
+              load();
+            }
+          "
+        />
       </div>
       <div class="filters">
         <button
@@ -382,7 +381,11 @@ onMounted(async () => {
       </div>
       <div v-else class="grid">
         <article v-for="(p, index) in items" :key="p.id" :style="{ '--i': index % 4 }">
-          <button class="photo" :style="{ background: colors[p.image] || '#ecebe6' }" @click="detail(p)">
+          <button
+            class="photo"
+            :style="{ background: colors[p.image] || '#ecebe6' }"
+            @click="detail(p, items)"
+          >
             <span class="quality">{{ p.quality }}</span>
             <img
               :class="{ render: objects.includes(p.image) }"
@@ -399,7 +402,7 @@ onMounted(async () => {
           >
             <Heart :size="19" :fill="hearts.includes(p.id) ? 'currentColor' : 'none'" />
           </button>
-          <button class="productText" @click="detail(p)">
+          <button class="productText" @click="detail(p, items)">
             <strong>{{ p.name }}</strong><b>{{ price(p.price) }}</b>
           </button>
           <small><MapPin :size="14" />{{ p.location }}</small>
@@ -420,77 +423,47 @@ onMounted(async () => {
     <button @click="orders"><ShoppingBag />订单</button
     ><button @click="go('account')"><UserRound />我的</button>
   </nav>
-  <dialog ref="modal" @cancel.prevent="close" @click.self="close">
-    <div v-if="panel" class="sheet">
+  <dialog
+    ref="modal"
+    :class="{
+      'pass-dialog': panel === 'login' || panel === 'register',
+      'item-dialog': panel === 'detail' || panel === 'buy',
+    }"
+    :aria-label="panel ? titles[panel] : undefined"
+    @cancel.prevent="close"
+    @click.self="close"
+  >
+    <CampusPass
+      v-if="panel === 'login' || panel === 'register'"
+      :register="panel === 'register'"
+      :working="working"
+      :error="error"
+      @close="close"
+      @switch="show(panel === 'login' ? 'register' : 'login')"
+      @submit="auth"
+    />
+    <ItemSpread
+      v-else-if="(panel === 'detail' || panel === 'buy') && selected"
+      :item="selected"
+      :list="selection"
+      :category="categories.find((c) => c.id === selected?.categoryId)?.name"
+      :mine="selected.sellerId === user?.id"
+      :liked="hearts.includes(selected.id)"
+      :confirm="panel === 'buy'"
+      :working="working"
+      :error="error"
+      @heart="heart(selected.id)"
+      @buy="panel === 'buy' ? buy() : go('buy')"
+      @manage="go('account')"
+      @back="show('detail')"
+      @close="close"
+      @select="detail($event, selection)"
+    />
+    <div v-else-if="panel" class="sheet">
       <div class="dialogTitle">
         <h3>{{ panel === "sell" && editing ? "编辑闲置" : titles[panel] }}</h3>
         <button @click="close" aria-label="关闭"><X /></button>
       </div>
-      <form v-if="panel === 'login' || panel === 'register'" @submit.prevent="auth" class="stack">
-        <label
-          >用户名<input
-            required
-            v-model="username"
-            autocomplete="username"
-            placeholder="3–32 位字母、数字或下划线"
-            pattern="[A-Za-z0-9_]{3,32}"
-        /></label>
-        <label
-          >密码<input
-            v-model="password"
-            type="password"
-            required
-            minlength="8"
-            maxlength="64"
-            :autocomplete="panel === 'login' ? 'current-password' : 'new-password'"
-            placeholder="8–64 位英文、数字或符号"
-        /></label>
-        <button class="dark" :disabled="working">
-          {{ panel === "login" ? "登录" : "注册并登录" }} <ArrowUpRight :size="18" />
-        </button>
-        <button
-          type="button"
-          @click="
-            password = '';
-            show(panel === 'login' ? 'register' : 'login');
-          "
-        >
-          {{ panel === "login" ? "没有账号？去注册" : "已有账号？去登录" }}
-        </button>
-      </form>
-      <template v-if="(panel === 'detail' || panel === 'buy') && selected">
-        <div class="cover" :style="{ background: colors[selected.image] }">
-          <img
-            :class="{ render: objects.includes(selected.image) }"
-            :src="photo(selected.image)"
-            :alt="selected.name"
-          />
-        </div>
-        <div class="row">
-          <h3>{{ selected.name }}</h3>
-          <strong class="amount">{{ price(selected.price) }}</strong>
-        </div>
-        <small
-          ><MapPin :size="15" />{{ selected.location }} · {{ selected.quality }} ·
-          {{ labels[selected.status] }}</small
-        >
-        <p class="description">{{ selected.description }}</p>
-        <div v-if="panel === 'detail'" class="actions">
-          <button class="light" @click="heart(selected.id)">
-            <Heart :size="19" :fill="hearts.includes(selected.id) ? 'currentColor' : 'none'" />收藏
-          </button>
-          <button class="hot" v-if="selected.sellerId === user?.id" @click="go('account')">
-            管理我的发布
-          </button>
-          <button v-else class="hot" :disabled="selected.status !== 'ON_SALE' || working" @click="go('buy')">
-            {{ selected.status === "ON_SALE" ? "我想要" : labels[selected.status] }}
-          </button>
-        </div>
-        <template v-else
-          ><p>预订后商品将为你锁定。这是模拟交易，无需付款，见面验货后再确认完成。</p>
-          <button class="hot full" :disabled="working" @click="buy">确认预订</button></template
-        >
-      </template>
       <template v-if="panel === 'done'"
         ><div class="empty">
           <Check :size="40" />已为你保留这件好物。<button class="dark" @click="orders">查看订单</button>
@@ -584,7 +557,7 @@ onMounted(async () => {
         </div>
         <p v-if="!own.length && !working">还没有发布过闲置。</p>
         <div v-for="p in own" :key="p.id" class="line">
-          <button class="entry" @click="detail(p)">
+          <button class="entry" @click="detail(p, own)">
             <img :src="photo(p.image)" alt="" /><span
               >{{ p.name }}<small>{{ price(p.price) }} · {{ labels[p.status] }}</small></span
             >
@@ -638,7 +611,7 @@ onMounted(async () => {
       <template v-if="panel === 'favorites'">
         <p v-if="!favorites.length && !working">暂时没有可查看的收藏。点击商品上的爱心，把它留在这里。</p>
         <div v-for="p in favorites.filter((p) => hearts.includes(p.id))" :key="p.id" class="line row">
-          <button class="entry" @click="detail(p)">
+          <button class="entry" @click="detail(p, favorites)">
             <img :src="photo(p.image)" alt="" /><span
               >{{ p.name }}<small>{{ price(p.price) }} · {{ labels[p.status] }}</small></span
             >
@@ -651,7 +624,7 @@ onMounted(async () => {
       <template v-if="panel === 'admin' && isAdmin">
         <h4>待审核商品（{{ pending.length }}）</h4>
         <div class="line" v-for="p in pending" :key="p.id">
-          <button class="entry" @click="detail(p)">
+          <button class="entry" @click="detail(p, pending)">
             <img :src="photo(p.image)" alt="" /><span
               >{{ p.name }} · {{ price(p.price) }}<small>{{ p.location }} · {{ p.quality }}</small></span
             >
