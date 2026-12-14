@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
   <div ref="root" class="order-by" @keydown.esc.prevent.stop="dismiss">
     <button
       ref="trigger"
-      class="trigger"
+      class="sort-toggle"
       :aria-label="'商品排序，' + current.title"
       aria-haspopup="menu"
       :aria-expanded="expanded"
@@ -60,7 +60,8 @@ onBeforeUnmount(() => {
       @keydown.down.prevent="open()"
       @keydown.up.prevent="open(true)"
     >
-      <component :is="current.icon" :size="16" />{{ current.short }}<ChevronDown :size="15" />
+      <component :is="current.icon" :size="16" />{{ current.short
+      }}<ChevronDown class="sort-chevron" :size="15" />
     </button>
     <div
       v-if="expanded"
@@ -95,23 +96,27 @@ onBeforeUnmount(() => {
   z-index: 4;
   font-size: 14px;
 }
-.trigger {
+.sort-toggle {
   border: 1px solid #d7d7cd;
   border-radius: 7px;
   height: 40px;
   padding: 0 13px;
   gap: 9px;
   background: #fffef9;
+  color: var(--ink);
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
 }
-.trigger svg:last-child {
+.sort-toggle .sort-chevron {
   transition: transform 0.2s;
 }
-.trigger[aria-expanded="true"] {
+.sort-toggle[aria-expanded="true"] {
   color: var(--paper);
   background: var(--ink);
   border-color: var(--ink);
 }
-.trigger[aria-expanded="true"] svg:last-child {
+.sort-toggle[aria-expanded="true"] .sort-chevron {
   transform: rotate(180deg);
 }
 #sort-menu {
@@ -155,7 +160,7 @@ onBeforeUnmount(() => {
   outline-offset: -2px;
 }
 @media (hover: hover) {
-  .trigger[aria-expanded="false"]:hover {
+  .sort-toggle[aria-expanded="false"]:hover {
     border-color: var(--ink);
   }
   #sort-menu button[aria-checked="false"]:hover {
@@ -169,7 +174,7 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 720px) {
-  .trigger {
+  .sort-toggle {
     font-size: 13px;
     gap: 6px;
     padding: 0 9px;

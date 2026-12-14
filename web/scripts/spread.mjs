@@ -31,15 +31,41 @@ try {
     const trigger = p.getByRole("button", { name: /商品排序/ });
     await p.locator("article").first().waitFor();
     await p.locator("#market").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+    async function checkSortButton() {
+      const state = await trigger.evaluate((button) => {
+        const style = getComputedStyle(button);
+        const icon = getComputedStyle(button.querySelector("svg"));
+        return { text: style.color, background: style.backgroundColor, transform: icon.transform };
+      });
+      assert.equal(state.transform, "none", "排序图标应保持正向");
+      const light = (color) => {
+        const rgb = color
+          .match(/\d+/g)
+          .slice(0, 3)
+          .map((n) => Number(n) / 255);
+        const [r, g, b] = rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [dark, bright] = [light(state.text), light(state.background)].sort((a, b) => a - b);
+      assert.ok((bright + 0.05) / (dark + 0.05) >= 4.5, JSON.stringify(state));
+    }
+    await checkSortButton();
+    if (desktop) {
+      await trigger.hover();
+      await p.waitForTimeout(350);
+      await checkSortButton();
+    }
     await trigger.click();
     const menu = p.getByRole("menu");
     await menu.waitFor();
+    await checkSortButton();
     await p.waitForTimeout(300);
     await menu.screenshot({ path: "../.runtime/menu" + width + ".jpg", quality: 96 });
     await p.keyboard.press("ArrowDown");
     await p.keyboard.press("Enter");
     await p.locator("article").first().waitFor();
     assert.match(await trigger.innerText(), /价格升序/);
+    await checkSortButton();
     const amounts = (await p.locator(".productText b").allTextContents()).map((t) =>
       Number(t.replace(/[¥,]/g, "")),
     );
@@ -50,6 +76,7 @@ try {
     await trigger.click();
     await p.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
+    await checkSortButton();
     const title = "设计基础书籍三册";
     await p.locator("article").filter({ hasText: title }).locator(".photo").click();
     await dialog.getByText(title, { exact: true }).waitFor();
