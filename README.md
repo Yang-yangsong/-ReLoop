@@ -79,6 +79,10 @@
 
 仓库已包含 WebP 资源。修改模型后，保持本机前端运行，在 `web` 目录依次执行 `node scripts/render.mjs`、`node scripts/frames.mjs` 和 `node scripts/room.mjs`，分别生成商品图、交互帧和桌面场景备用图。仅更新耳机时可用 `node scripts/render.mjs phones` 和 `node scripts/frames.mjs phones phones-open phones-split`。更新教材时依次执行 `node scripts/render.mjs books`、`node scripts/frames.mjs books books-open books-split` 和 `node scripts/room.mjs`。
 
+## 仅本机预览
+
+Windows 预览使用本机数据库与 `.runtime/secrets.json`。按 [单机版说明](deploy/README.md) 构建后，在仓库根目录用 PowerShell 7.4 或更高版本执行 `pwsh -File scripts/private-preview.ps1`。打开 [本机转场](http://127.0.0.1:5173/reloop/)。前端和三个业务端口仅绑定回环地址，无需云服务器或 Nacos。此模式读取已构建文件，修改源码后需要重新构建。使用 `pwsh -File scripts/private-preview.ps1 -Stop` 停止预览，再启动完整开发版。
+
 ## 小内存服务器部署
 
 默认构建保留 Spring Cloud Gateway、Nacos、OpenFeign 和独立服务进程，用于课程实训。可选的 `compact` 构建将三个业务服务放在同一 JVM 内，保留独立的 Spring 上下文、HTTP 端口、连接池和 MySQL 库。单机版通过回环地址调用 OpenFeign，由 Nginx 在 HTTPS 站点的 `/reloop/` 下提供静态资源并代理业务路由。详见 [部署和回退说明](deploy/README.md)。
