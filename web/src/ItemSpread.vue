@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Comments from "./Comments.vue";
 import LoadMark from "./LoadMark.vue";
 import { ref, computed, watch } from "vue";
 import { ArrowLeft, ArrowRight, Heart, MapPin, Scan, ZoomIn, ZoomOut, X, Aperture } from "lucide-vue-next";
@@ -14,7 +15,15 @@ const props = defineProps<{
   working: boolean;
   error: string;
 }>();
-const emit = defineEmits<{ select: [Item]; heart: []; close: []; buy: []; manage: []; back: [] }>();
+const emit = defineEmits<{
+  select: [Item];
+  heart: [];
+  close: [];
+  buy: [];
+  manage: [];
+  login: [];
+  back: [];
+}>();
 const ordinal = computed(() => props.list.findIndex((p) => p.id === props.item.id));
 const catalog = computed(() => objects.includes(props.item.image));
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -162,6 +171,14 @@ function key(e: KeyboardEvent) {
           <p>预订后商品将为你锁定。这是模拟交易，无需付款，见面验货后再确认完成。</p>
         </div>
       </div>
+      <Comments
+        v-if="!confirm"
+        :key="item.id"
+        :id="item.id"
+        :seller="item.sellerId"
+        :visible="['ON_SALE', 'LOCKED', 'SOLD'].includes(item.status)"
+        @login="emit('login')"
+      />
       <div class="purchase">
         <p v-if="error" role="alert">{{ error }}</p>
         <button v-if="!confirm" class="save" :aria-pressed="liked" @click="emit('heart')">

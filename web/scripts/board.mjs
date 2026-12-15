@@ -7,7 +7,7 @@ try {
   p.setDefaultTimeout(7000);
   const err = [];
   p.on("pageerror", (e) => err.push(e.message));
-  await p.goto("http://127.0.0.1:5173/");
+  await p.goto(process.argv[2] || "http://127.0.0.1:5173/");
   await p.locator(".desk").getByText("校园论坛").click();
   await p.locator(".thread").first().waitFor();
   await p.getByText("发个帖子").click();

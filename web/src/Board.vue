@@ -1,21 +1,45 @@
 <script setup lang="ts">
 import LoadMark from "./LoadMark.vue";
-import { ref, watch, computed, onMounted, nextTick } from "vue";
-import { ArrowUpRight, Heart, MessageCircle, PenLine, X, Trash2, Link2, RefreshCw } from "lucide-vue-next";
-import { api, P, session, type Item, photo, price } from "./api";
+import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
+import {
+  LayoutGrid,
+  List,
+  ImagePlus,
+  Repeat2,
+  Send,
+  ArrowUpRight,
+  Heart,
+  MessageCircle,
+  PenLine,
+  X,
+  Trash2,
+  Link2,
+  RefreshCw,
+} from "lucide-vue-next";
+import { api, P, session, type Item, photo, price, colors } from "./api";
 import Conversation from "./Conversation.vue";
 const props = defineProps<{ items: Item[] }>();
 const emit = defineEmits<{ login: []; detail: [Item] }>();
-type Reply = { id: number; authorId: number; author: string; content: string; createdAt: string };
-type Post = Reply & {
-  title: string;
-  topic: string;
-  replies: number;
-  likes: number;
-  liked: boolean;
-  productId?: number;
-};
-const endpoint = "/api/forumsyy";
+import Portrait from "./Portrait.vue";
+import PhotoStory from "./PhotoStory.vue";
+import {
+  forum as endpoint,
+  subscribe,
+  people,
+  openProfile,
+  openInbox,
+  images,
+  type Entry as Reply,
+  type Post,
+} from "./social";
+const blank = () => ({
+  title: "",
+  content: "",
+  topic: "分享",
+  productId: undefined as number | undefined,
+  images: [] as string[],
+  sourceId: undefined as number | undefined,
+});
 const posts = ref<Post[]>([]),
   replies = ref<Reply[]>([]),
   current = ref<Post>(),
@@ -23,7 +47,18 @@ const posts = ref<Post[]>([]),
 const topic = ref("全部"),
   topics = ["全部", "问答", "求购", "分享"];
 const user = computed(() => session.value?.user);
-const draft = ref({ title: "", content: "", topic: "分享", productId: undefined as number | undefined });
+const draft = ref(blank());
+const original = ref<Post>();
+const prints = ref(localStorage.getItem("take-two-board") !== "list");
+function toggleView() {
+  prints.value = !prints.value;
+  localStorage.setItem("take-two-board", prints.value ? "prints" : "list");
+}
+const itemById = computed(() => new Map(props.items.map((item) => [item.id, item])));
+function preview(p: Post) {
+  return images(p)[0] || (p.productId && itemById.value.get(p.productId)?.image) || "";
+}
+const gallery = computed(() => (mode.value === "view" && current.value ? images(current.value) : []));
 const body = ref(""),
   error = ref(""),
   sending = ref(false),
@@ -33,8 +68,37 @@ const mode = ref<"view" | "write">("view"),
   linked = ref<Item>();
 const fetching = ref(false);
 let version = 0;
-watch(user, () => feed());
-onMounted(() => feed());
+watch(
+  () => user.value?.id,
+  () => {
+    draft.value = blank();
+    void feed();
+  },
+);
+let stop: (() => void) | undefined;
+let disposed = false;
+onMounted(async () => {
+  await feed();
+  if (disposed) return;
+  const cursor = topic.value === "全部" ? (posts.value[0]?.id ?? 0) : 0;
+  stop = subscribe(endpoint, cursor, async () => {
+    const seq = version,
+      filter = topic.value;
+    const latest = await api<Post[]>(
+      endpoint + (filter === "全部" ? "" : "?topic=" + encodeURIComponent(filter)),
+    );
+    if (seq !== version) return;
+    const last = latest.at(-1)?.id;
+    // 新页与旧页仍有交集时保留已翻出的内容，长时间离线后从新的第一页继续。
+    const overlap = latest.length === 12 && last && posts.value.some((p) => p.id === last);
+    posts.value = overlap ? [...latest, ...posts.value.filter((p) => p.id < last)] : latest;
+    if (!overlap) more.value = latest.length === 12;
+  });
+});
+onBeforeUnmount(() => {
+  disposed = true;
+  stop?.();
+});
 const canRemove = (p: Reply) => p.authorId === user.value?.id || user.value?.role === "ADMIN";
 const date = (s: string) => s.slice(5, 16).replace("T", " ");
 async function feed(append = false) {
@@ -69,6 +133,8 @@ async function act(fn: () => Promise<void>) {
 }
 function close() {
   dialog.value?.close();
+  mode.value = "view";
+  current.value = undefined;
   confirmId.value = "";
   error.value = "";
 }
@@ -84,8 +150,16 @@ function show() {
   if (!dialog.value?.open) dialog.value?.showModal();
   if (dialog.value) dialog.value.scrollTop = 0;
 }
-function write() {
-  if (!signed()) return;
+function write(source?: Post) {
+  if (!signed() || sending.value) return;
+  if (source) {
+    draft.value = {
+      ...blank(),
+      sourceId: source.id,
+      title: ("转发 · " + source.title).slice(0, 70),
+      content: "分享自 " + source.author + " 的帖子",
+    };
+  } else if (draft.value.sourceId) draft.value = blank();
   mode.value = "write";
   show();
 }
@@ -96,28 +170,62 @@ async function comments(append = false) {
   );
   if (current.value?.id === id) replies.value = append ? [...replies.value, ...list] : list;
 }
-async function read(post: Post) {
+async function read(post: Pick<Post, "id">) {
   mode.value = "view";
-  current.value = post;
+  original.value = undefined;
+  current.value = undefined;
   body.value = "";
   linked.value = undefined;
   replies.value = [];
   show();
-  current.value = await api<Post>(endpoint + "/" + post.id);
-  await comments();
-  if (post.productId) linked.value = await api<Item>(P + "/" + post.productId).catch(() => undefined);
+  const data = await api<Post>(endpoint + "/" + post.id);
+  if (!dialog.value?.open) return;
+  current.value = data;
+  await Promise.all([
+    comments(),
+    data.sourceId &&
+      api<Post>(endpoint + "/" + data.sourceId)
+        .then((p) => (original.value = p))
+        .catch(() => {}),
+    data.productId &&
+      api<Item>(P + "/" + data.productId)
+        .then((p) => (linked.value = p))
+        .catch(() => {}),
+  ]);
 }
 function openPost(p: Post) {
   act(() => read(p));
 }
+function openPostId(id: number) {
+  act(() => read({ id }));
+}
+function upload(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const files = Array.from(input.files || []);
+  input.value = "";
+  const target = draft.value;
+  act(async () => {
+    if (files.length + target.images.length > 6) throw Error("每篇最多 6 张照片");
+    for (const file of files) {
+      const form = new FormData();
+      form.set("file", file);
+      target.images.push(await api<string>(P + "/images", "POST", form));
+    }
+  });
+}
+function cover(index: number) {
+  const files = draft.value.images;
+  files.unshift(...files.splice(index, 1));
+}
+defineExpose({ write, openPostId, close });
 function create() {
   if (!signed()) return;
   act(async () => {
     const post = await api<Post>(endpoint, "POST", draft.value);
-    draft.value = { title: "", content: "", topic: "分享", productId: undefined };
+    draft.value = blank();
     topic.value = "全部";
     await feed();
-    await read(post);
+    if (dialog.value?.open) await read(post);
   });
 }
 function reply() {
@@ -125,6 +233,7 @@ function reply() {
   act(async () => {
     const id = current.value!.id;
     await api(endpoint + "/" + id + "/replies", "POST", { content: body.value.trim() });
+    if (current.value?.id !== id) return;
     body.value = "";
     await comments(true);
     current.value = await api<Post>(endpoint + "/" + id);
@@ -151,7 +260,7 @@ function remove(r?: Reply) {
     await api(path, "DELETE");
     if (r) {
       replies.value = replies.value.filter((x) => x.id !== r.id);
-      current.value!.replies--;
+      if (current.value) current.value.replies--;
     } else close();
     confirmId.value = "";
     await feed();
@@ -165,7 +274,7 @@ function remove(r?: Reply) {
         <small><span /> TAKE TWO　/　校园论坛</small>
         <h2>下课了，<br />来聊两句。</h2>
         <p>聊一件想收的旧物，或是今天的新发现。</p>
-        <button class="hot" @click="write"><PenLine :size="17" /> 发个帖子</button>
+        <button class="hot" @click="write()"><PenLine :size="17" /> 发个帖子</button>
       </div>
       <Conversation />
     </div>
@@ -183,32 +292,79 @@ function remove(r?: Reply) {
           {{ t }}
         </button>
       </div>
-      <button @click="feed()" aria-label="刷新论坛" :disabled="fetching">
-        <LoadMark v-if="fetching && posts.length" compact label="正在刷新讨论"
-          ><RefreshCw :size="17"
-        /></LoadMark>
-        <RefreshCw v-else :size="17" />
-      </button>
+      <div class="board-tools">
+        <button
+          @click="toggleView"
+          :aria-label="prints ? '切换为列表' : '切换为图文'"
+          :title="prints ? '切换为列表' : '切换为图文'"
+        >
+          <component :is="prints ? List : LayoutGrid" :size="18" />
+        </button>
+        <button @click="feed()" aria-label="刷新论坛" :disabled="fetching">
+          <LoadMark v-if="fetching && posts.length" compact label="正在刷新讨论"
+            ><RefreshCw :size="17"
+          /></LoadMark>
+          <RefreshCw v-else :size="17" />
+        </button>
+      </div>
     </div>
-    <div class="thread" v-for="(p, i) in posts" :key="p.id">
-      <button @click="openPost(p)" class="title">
-        <b class="avatar" :class="'hue' + (p.authorId % 4)">{{ p.author.slice(0, 1) }}</b>
-        <span
-          ><small>{{ p.topic }}　/　{{ p.author }}　{{ date(p.createdAt) }}</small>
-          <strong>{{ p.title }} <Link2 v-if="p.productId" :size="16" /></strong
-        ></span>
-      </button>
-      <button @click="like(p)" :class="{ inked: p.liked }" :aria-label="p.liked ? '取消赞' : '喜欢这条帖子'">
-        <Heart :fill="p.liked ? 'currentColor' : 'none'" :size="17" />{{ p.likes }}
-      </button>
-      <button @click="openPost(p)"><MessageCircle :size="17" />{{ p.replies }}</button>
-      <button class="read" aria-label="查看讨论" @click="openPost(p)"><ArrowUpRight /></button>
+    <div :class="{ 'post-wall': prints }">
+      <div class="thread" v-for="p in posts" :key="p.id">
+        <button
+          class="author-icon"
+          :aria-label="'查看' + p.author + '的主页'"
+          @click="openProfile(p.authorId)"
+        >
+          <Portrait :id="p.authorId" :name="p.author" :size="prints ? 26 : 38" /><span v-if="prints">{{
+            people[p.authorId]?.nickname || p.author
+          }}</span>
+        </button>
+        <button @click="openPost(p)" class="title">
+          <span
+            v-if="prints"
+            class="post-cover"
+            :class="{ copycard: !preview(p), catalog: colors[preview(p)] }"
+            :style="{ backgroundColor: colors[preview(p)] }"
+          >
+            <img v-if="preview(p)" :src="photo(preview(p))" alt="" loading="lazy" />
+            <em v-else>{{ p.content }}</em>
+            <b>{{ p.topic }}</b><i v-if="images(p).length > 1">{{ images(p).length }} 张</i>
+          </span>
+          <img class="thread-photo" v-else-if="p.pictures" :src="photo(images(p)[0])" alt="" loading="lazy" />
+          <span
+            ><small v-if="!prints"
+              >{{ p.topic }}　/　{{ people[p.authorId]?.nickname || p.author }}　{{
+                date(p.createdAt)
+              }}</small
+            >
+            <strong
+              ><Repeat2 v-if="p.sourceId" :size="15" /> {{ p.title }}
+              <Link2 v-if="p.productId" :size="16" /></strong
+          ></span>
+        </button>
+        <button
+          @click="like(p)"
+          :class="{ inked: p.liked }"
+          :aria-label="p.liked ? '取消赞' : '喜欢这条帖子'"
+        >
+          <Heart :fill="p.liked ? 'currentColor' : 'none'" :size="17" />{{ p.likes }}
+        </button>
+        <button @click="openPost(p)"><MessageCircle :size="17" />{{ p.replies }}</button>
+        <button class="read" aria-label="查看讨论" @click="openPost(p)"><ArrowUpRight /></button>
+      </div>
     </div>
     <button class="light load" v-if="more" :disabled="fetching" @click="feed(true)">更多讨论</button>
     <div v-if="fetching && !posts.length" class="empty"><LoadMark label="正在加载讨论" /></div>
     <p v-else-if="!posts.length && !error" class="no-thread">暂时没有帖子，来开个话题吧。</p>
     <p class="error" v-if="error && !dialog?.open">{{ error }}</p>
-    <dialog ref="dialog" @click.self="close" @cancel.prevent="close">
+    <dialog
+      ref="dialog"
+      class="discussion"
+      :class="{ illustrated: gallery.length, writing: mode === 'write' }"
+      @click.self="close"
+      @cancel.prevent="close"
+    >
+      <PhotoStory v-if="gallery.length" :key="current?.id" :files="gallery" />
       <div class="sheet">
         <div class="dialogTitle">
           <h3>{{ mode === "write" ? "发个帖子" : "校园讨论" }}</h3>
@@ -232,6 +388,29 @@ function remove(r?: Reply) {
               placeholder="补充一下细节…"
             />
           </label>
+          <div class="photos">
+            <div v-for="(name, i) in draft.images" :key="name">
+              <button type="button" @click="cover(i)" aria-label="设为封面">
+                <img :src="photo(name)" alt="上传预览" /><small v-if="!i">封面</small>
+              </button>
+              <button type="button" @click="draft.images.splice(i, 1)" aria-label="移除图片">
+                <X :size="15" />
+              </button>
+            </div>
+            <label v-if="draft.images.length < 6"
+              ><ImagePlus :size="20" />添加照片 {{ draft.images.length }}/6<input
+                type="file"
+                accept="image/png,image/jpeg"
+                multiple
+                hidden
+                @change="upload"
+                :disabled="sending"
+            /></label>
+          </div>
+          <small v-if="draft.images.length > 1">点击照片，将它设为封面</small>
+          <button type="button" class="source" v-if="draft.sourceId" @click="draft.sourceId = undefined">
+            <Repeat2 :size="15" />转发原帖 #{{ draft.sourceId }} · 取消关联
+          </button>
           <label
             >关联市集商品<select v-model="draft.productId">
               <option :value="undefined">不关联商品</option>
@@ -241,9 +420,29 @@ function remove(r?: Reply) {
           <button class="hot" :disabled="sending">发布帖子</button>
         </form>
         <template v-else-if="current">
-          <small>{{ current.topic }} · {{ current.author }} · {{ date(current.createdAt) }}</small>
+          <button class="byline" @click="openProfile(current.authorId)">
+            <Portrait :id="current.authorId" :name="current.author" />
+            <span
+              >{{ people[current.authorId]?.nickname || current.author
+              }}<small>{{ current.topic }} · {{ date(current.createdAt) }}</small></span
+            >
+          </button>
           <h3>{{ current.title }}</h3>
           <p>{{ current.content }}</p>
+          <button
+            class="source"
+            v-if="current.sourceId"
+            :disabled="!original"
+            @click="openPostId(current.sourceId)"
+          >
+            <Repeat2 :size="16" />{{
+              original ? "原帖 · " + original.author + " / " + original.title : "原帖暂不可用"
+            }}
+          </button>
+          <div class="relay">
+            <button @click="write(current)"><Repeat2 :size="16" />转发到论坛</button
+            ><button @click="signed() && openInbox(current)"><Send :size="15" />发给同学</button>
+          </div>
           <button
             class="linked"
             v-if="linked"
@@ -268,14 +467,19 @@ function remove(r?: Reply) {
           <h4>回复 · {{ current.replies }}</h4>
           <div class="line" v-for="r in replies" :key="r.id">
             <div class="row">
-              <small>{{ r.author }} · {{ date(r.createdAt) }}</small
+              <button class="byline" @click="openProfile(r.authorId)">
+                <Portrait :id="r.authorId" :name="r.author" :size="27" /><small
+                  >{{ people[r.authorId]?.nickname || r.author }} · {{ date(r.createdAt) }}</small
+                ></button
               ><button v-if="canRemove(r)" @click="remove(r)">
                 {{ confirmId.endsWith("/replies/" + r.id) ? "确认删除" : "删除回复" }}
               </button>
             </div>
             <p>{{ r.content }}</p>
           </div>
-          <button v-if="!sending && current.replies > replies.length" @click="act(() => comments(true))">更多回复</button>
+          <button v-if="!sending && current.replies > replies.length" @click="act(() => comments(true))">
+            更多回复
+          </button>
           <form class="row" @submit.prevent="reply" v-if="user">
             <input placeholder="写下回复" maxlength="500" required v-model="body" /><button
               class="dark"

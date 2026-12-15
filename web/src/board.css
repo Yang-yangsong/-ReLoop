@@ -1,3 +1,376 @@
+.discussion {
+  border-radius: 9px;
+  max-width: min(94vw, 560px);
+  background: var(--paper);
+  color: var(--ink);
+}
+.thread-toolbar .board-tools {
+  gap: 4px;
+}
+.thread-toolbar .board-tools button {
+  padding: 0;
+  width: 35px;
+}
+.thread-toolbar .board-tools button:has(.load-mark) {
+  width: auto;
+}
+@media (max-width: 380px) {
+  .board-tools:has(.load-mark) button:first-child {
+    display: none;
+  }
+}
+.post-wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 22px;
+}
+.post-wall .thread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: start;
+  gap: 4px 12px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.post-wall .thread:hover {
+  background: none;
+}
+.post-wall .thread .title {
+  grid-column: 1/-1;
+  grid-row: 1;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 12px;
+}
+.post-wall .title strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.post-wall .thread .author-icon {
+  justify-content: start;
+  font-size: 13px;
+  min-width: 0;
+}
+.author-icon > span:last-child:not(.portrait) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.post-wall .thread .read {
+  display: none;
+}
+.post-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+  aspect-ratio: 1.35;
+  background: #192924;
+  color: #f9f3df;
+}
+.post-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.55s;
+}
+.post-cover.catalog img {
+  object-fit: contain;
+  padding: 5%;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .post-wall .title:hover img {
+    transform: scale(1.06);
+  }
+}
+.post-cover.copycard {
+  display: grid;
+  align-items: center;
+  padding: 44px 9% 20px;
+  background-image: radial-gradient(#faf4df24 1px, transparent 1px);
+  background-size: 13px 13px;
+}
+.thread:nth-child(even) .copycard {
+  background-color: #f1d69e;
+  color: #322916;
+  background-image: linear-gradient(0deg, #65544116 1px, transparent 1px);
+  background-size: 100% 24px;
+}
+.post-cover em {
+  font-size: clamp(16px, 1.55vw, 24px);
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  line-height: 1.5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.post-cover b,
+.post-cover i {
+  position: absolute;
+  font: 600 12px/1.5 sans-serif;
+  top: 14px;
+  left: 14px;
+  color: #fcf6e9;
+  background: #19231ee0;
+  border-radius: 3px;
+  padding: 3px 9px;
+}
+.post-cover i {
+  left: auto;
+  right: 14px;
+}
+.copycard b {
+  background: #fe733f;
+  color: #18251d;
+}
+.copycard:after {
+  content: "";
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  width: 52px;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px);
+  opacity: 0.5;
+}
+@media (min-width: 1500px) {
+  .post-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 950px) {
+  .post-wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+}
+@media (max-width: 600px) {
+  .post-wall {
+    gap: 18px 12px;
+  }
+  .post-wall .thread {
+    gap: 2px 4px;
+  }
+  .post-wall .thread .title {
+    gap: 8px;
+  }
+  .post-wall .thread .author-icon {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .post-wall .thread > button:not(.title) {
+    min-width: 0;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .post-wall .thread .portrait {
+    max-width: 21px;
+    max-height: 21px;
+  }
+  .post-wall .thread > button:not(.title) svg {
+    width: 14px;
+  }
+  .post-cover {
+    aspect-ratio: 0.94;
+  }
+  .post-cover.copycard {
+    padding: 32px 12px 8px;
+  }
+  .post-cover em {
+    font-size: clamp(13px, 3.8vw, 17px);
+    -webkit-line-clamp: 5;
+  }
+  .post-cover b,
+  .post-cover i {
+    top: 8px;
+    left: 8px;
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+  .post-cover i {
+    left: auto;
+    right: 8px;
+  }
+  .copycard:after {
+    right: 10px;
+    top: 14px;
+    height: 7px;
+  }
+}
+@media (max-width: 380px) {
+  .post-wall .thread .author-icon span:not(.portrait) {
+    display: none;
+  }
+  .post-cover em {
+    -webkit-line-clamp: 4;
+  }
+  .thread-toolbar .board-tools {
+    gap: 0;
+  }
+  .thread-toolbar .board-tools button {
+    width: 31px;
+    padding: 0;
+  }
+}
+.discussion.writing {
+  max-width: min(94vw, 620px);
+}
+.discussion .sheet {
+  min-width: 0;
+}
+.discussion .sheet > p {
+  line-height: 1.75;
+  margin: 12px 0;
+}
+.discussion .sheet > h3 {
+  margin: 18px 0 10px;
+}
+.discussion .row {
+  flex-wrap: wrap;
+}
+.discussion .row input {
+  flex: 1;
+}
+.discussion .line .byline {
+  flex: 1;
+  justify-content: start;
+}
+.discussion .byline {
+  text-align: left;
+  font-size: 14px;
+}
+.byline small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.relay,
+.photos {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.relay {
+  font-size: 13px;
+  border-block: 1px dashed var(--line);
+  padding: 13px 0;
+  margin: 16px 0;
+  justify-content: space-around;
+}
+.relay button:hover,
+.byline:hover {
+  color: #db5c31;
+}
+.source {
+  width: 100%;
+  display: flex;
+  justify-content: start;
+  text-align: left;
+  line-height: 1.6;
+  padding: 10px 14px;
+  background: #89897920;
+  border-left: 3px solid #fb5c26;
+  font-size: 14px;
+}
+.source svg {
+  flex: none;
+}
+.photos > div {
+  width: 76px;
+  height: 76px;
+  position: relative;
+}
+.photos > div button:first-child,
+.photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.photos small,
+.photos > div button:last-child {
+  position: absolute;
+  color: white;
+  background: #14211cdf;
+  font-size: 11px;
+}
+.photos small {
+  bottom: 2px;
+  left: 2px;
+  padding: 3px;
+}
+.photos > div button:last-child {
+  top: -5px;
+  right: -5px;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+}
+.stack .photos label {
+  cursor: pointer;
+  min-height: 65px;
+  min-width: 102px;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #969e92;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.thread .thread-photo {
+  width: 76px;
+  height: 70px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+@media (min-width: 761px) {
+  .dialogTitle {
+    gap: 10px;
+  }
+  .discussion.illustrated[open] {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    max-width: min(95vw, 1040px);
+    min-height: min(570px, 80dvh);
+  }
+  .discussion.illustrated .photo-story {
+    align-self: start;
+    height: min(670px, 88dvh);
+  }
+  .discussion.illustrated .sheet {
+    min-height: min(670px, 88dvh);
+  }
+}
+@media (max-width: 760px) {
+  .thread .thread-photo {
+    width: 44px;
+    height: 48px;
+  }
+  .discussion .sheet {
+    padding: 18px;
+  }
+  .discussion .dialogTitle {
+    position: sticky;
+    top: 0;
+    background: inherit;
+    z-index: 2;
+  }
+  .discussion.illustrated .dialogTitle button {
+    position: fixed;
+    top: calc(6dvh + 12px);
+    right: calc(3vw + 12px);
+  }
+}
 .board {
   margin: 44px 0 90px;
   scroll-margin-top: 20px;
@@ -54,15 +427,6 @@
   display: flex;
   align-items: center;
 }
-.avatar {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #efd285;
-  color: #322717;
-  font-weight: 700;
-}
 .thread-toolbar {
   justify-content: space-between;
   margin: 35px 0 14px;
@@ -108,23 +472,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 19px;
-}
-.avatar {
-  width: 48px;
-  height: 48px;
-  font-size: 18px;
-}
-.hue0 {
-  background: #ecd1ba;
-}
-.hue1 {
-  background: #f6cf7c;
-}
-.hue2 {
-  background: #cfdfbc;
-}
-.hue3 {
-  background: #c2d3d5;
 }
 .thread small {
   font-size: 13px;
@@ -221,11 +568,6 @@
     font-size: 10px;
     white-space: nowrap;
     overflow: hidden;
-  }
-  .avatar {
-    width: 31px;
-    height: 31px;
-    font-size: 14px;
   }
   .title strong {
     font-size: 14px;

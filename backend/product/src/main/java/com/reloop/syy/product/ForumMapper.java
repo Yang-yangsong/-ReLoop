@@ -17,7 +17,9 @@ interface ForumMapper {
     LocalDateTime createdAt,
     long replies,
     long likes,
-    boolean liked
+    boolean liked,
+    String pictures,
+    Long sourceId
   ) {}
 
   record Reply(long id, long authorId, String author, String content, LocalDateTime createdAt) {}
@@ -26,14 +28,42 @@ interface ForumMapper {
   SELECT p.id,p.author_id,p.author,p.topic,p.title,p.content,p.product_id,p.created_at,
    (SELECT COUNT(*) FROM forum_reply WHERE post_id=p.id) replies,
    (SELECT COUNT(*) FROM forum_like WHERE post_id=p.id) likes,
-   EXISTS(SELECT 1 FROM forum_like WHERE post_id=p.id AND user_id=#{viewer}) liked
-  FROM forum_post p
+   EXISTS(SELECT 1 FROM forum_like WHERE post_id=p.id AND user_id=#{viewer}) liked,c.pictures,c.source_id
+  FROM forum_post p LEFT JOIN forum_card c ON c.post_id=p.id
   """;
 
   @Select(
-    SELECT + " WHERE (#{topic} IS NULL OR p.topic=#{topic}) AND p.id < #{before} ORDER BY p.id DESC LIMIT 12"
+    SELECT +
+      " WHERE (#{topic} IS NULL OR p.topic=#{topic}) AND (#{author} IS NULL OR p.author_id=#{author}) AND p.id < #{before} ORDER BY p.id DESC LIMIT 12"
   )
-  List<Post> list(String topic, long before, long viewer);
+  List<Post> list(String topic, long before, long viewer, Long author);
+
+  @Select("SELECT COALESCE(MAX(id),0) FROM forum_post")
+  long head();
+
+  @Insert("INSERT INTO forum_upload(filename,user_id) VALUES(#{name},#{me})")
+  void upload(String name, long me);
+
+  @Select("SELECT COUNT(*) FROM forum_upload WHERE filename=#{name} AND user_id=#{me}")
+  int owned(String name, long me);
+
+  @Insert("INSERT INTO forum_card(post_id,pictures,source_id) VALUES(#{post},#{pictures},#{source})")
+  void card(long post, String pictures, Long source);
+
+  @Select(
+    "SELECT id,author_id,author,content,created_at FROM product_comment WHERE product_id=#{id} AND id < #{before} ORDER BY id DESC LIMIT 24"
+  )
+  List<Reply> comments(long id, long before);
+
+  @Insert(
+    "INSERT INTO product_comment(product_id,author_id,author,content) VALUES(#{id},#{me},#{name},#{content})"
+  )
+  void comment(long id, long me, String name, String content);
+
+  @Delete(
+    "DELETE FROM product_comment WHERE product_id=#{id} AND id=#{comment} AND (author_id=#{me} OR #{admin})"
+  )
+  int removeComment(long id, long comment, long me, boolean admin);
 
   @Select(SELECT + " WHERE p.id=#{id}")
   Post get(long id, long viewer);

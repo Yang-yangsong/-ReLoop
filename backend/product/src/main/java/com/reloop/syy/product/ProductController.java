@@ -32,6 +32,7 @@ class ProductController {
     @RequestParam(required = false) BigDecimal max,
     @RequestParam(defaultValue = "new") String sort,
     @RequestParam(defaultValue = "false") boolean mine,
+    @RequestParam(required = false) Long sellerId,
     @RequestParam(defaultValue = "1") int page,
     @RequestParam(defaultValue = "24") int size
   ) {
@@ -39,9 +40,8 @@ class ProductController {
     require(min == null || max == null || min.compareTo(max) <= 0, 400, "价格范围错误");
     if (!mine && status == null) status = "ON_SALE";
     if (!mine && !"ON_SALE".equals(status)) Identity.checkAdmin();
-    return ok(
-      db.list(status, mine ? Identity.id() : null, categoryId, q, min, max, sort, size, (page - 1) * size)
-    );
+    if (mine) sellerId = Identity.id();
+    return ok(db.list(status, sellerId, categoryId, q, min, max, sort, size, (page - 1) * size));
   }
 
   record MarketPage(List<ProductMapper.Product> items, boolean hasMore) {}

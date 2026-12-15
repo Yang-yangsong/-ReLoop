@@ -39,7 +39,14 @@ export function setLogin(data: Login | null) {
   if (data) sessionStorage.setItem("reloop", JSON.stringify(data));
   else sessionStorage.removeItem("reloop");
 }
-export async function api<T>(path: string, method = "GET", body?: unknown, key?: string): Promise<T> {
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  key?: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  const token = session.value?.token;
   const headers: Record<string, string> = {};
   if (session.value) headers.Authorization = "Bearer " + session.value.token;
   if (key) headers["Idempotency-Key"] = key;
@@ -50,13 +57,13 @@ export async function api<T>(path: string, method = "GET", body?: unknown, key?:
       method,
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     });
   } catch {
     throw Error("网络连接中断，请稍后刷新查看结果");
   }
   const data = await response.json().catch(() => null);
-  if (response.status === 401 && session.value) setLogin(null);
+  if (response.status === 401 && token && token === session.value?.token) setLogin(null);
   if (!response.ok || !data || data.code !== 200) throw Error(data?.message || "服务暂时不可用，请稍后再试");
   return data.data;
 }
@@ -90,7 +97,8 @@ export const colors: Record<string, string> = {
 };
 export const objects = Object.keys(colors);
 export const photo = (key: string) =>
-  import.meta.env.BASE_URL + (objects.includes(key) ? "objects/" + key + ".webp" : P.slice(1) + "/images/" + key);
+  import.meta.env.BASE_URL +
+  (objects.includes(key) ? "objects/" + key + ".webp" : P.slice(1) + "/images/" + key);
 export const price = (n: number) =>
   n == null ? "—" : "¥" + Number(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 export const labels: Record<string, string> = {

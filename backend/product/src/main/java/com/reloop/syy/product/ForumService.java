@@ -37,8 +37,17 @@ class ForumService {
       var product = products.get(body.productId());
       require(product != null && "ON_SALE".equals(product.status()), 409, "只能关联在售商品");
     }
+    var pictures = body.images() == null ? java.util.List.<String>of() : body.images();
+    for (String key : pictures) require(db.owned(key, Identity.id()) == 1, 403, "请使用本人上传的图片");
+    if (body.sourceId() != null) post(body.sourceId(), Identity.id());
     db.create(Identity.id(), name, body);
-    return post(db.latest(), Identity.id());
+    long id = db.latest();
+    if (!pictures.isEmpty() || body.sourceId() != null) db.card(
+      id,
+      String.join(",", pictures),
+      body.sourceId()
+    );
+    return post(id, Identity.id());
   }
 
   @Transactional

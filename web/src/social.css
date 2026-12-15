@@ -1,0 +1,517 @@
+.social {
+  --accent: #b5370f;
+  --field: #eeece3;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 10px;
+  max-width: min(94vw, 600px);
+  overflow: hidden;
+  margin: auto;
+  max-height: 92dvh;
+  font-size: 15px;
+}
+.night .social {
+  --accent: #ffa878;
+  --field: #242e37;
+}
+.social.wide {
+  max-width: min(94vw, 826px);
+}
+.social small {
+  color: inherit;
+}
+.social-body {
+  height: min(760px, 92dvh);
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.social-head,
+.identity,
+.numbers,
+.profile-actions,
+.profile-tabs,
+.pass-strip,
+.contact-line,
+.lookup,
+.mail-caption,
+.quote,
+.edit-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.social-head {
+  padding: 10px 20px;
+  min-height: 58px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+}
+.social-head strong,
+.social-head .peer {
+  margin-right: auto;
+  font-size: 17px;
+  min-width: 0;
+}
+.social-head .peer span,
+.contact-line span:not(.portrait),
+.contact-line small,
+.quote span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.social-head button,
+.lookup button {
+  min-width: 36px;
+  min-height: 36px;
+}
+.social-scroll {
+  overflow: auto;
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.social .blank {
+  font-size: 14px;
+  opacity: 0.72;
+  margin: 54px auto;
+  text-align: center;
+}
+.social :is([role="alert"], .offline) {
+  color: var(--accent);
+  font-size: 14px;
+  text-align: center;
+  margin: 10px;
+}
+.edit-head,
+.profile-page,
+.mailbox,
+.conversation-log {
+  padding: clamp(16px, 3vw, 32px);
+}
+.edit-head,
+.pass-strip,
+.mail-caption {
+  justify-content: space-between;
+}
+.studio-pass {
+  background: #192924;
+  color: #fff7df;
+  border-radius: 6px;
+  position: relative;
+  padding: 24px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.studio-pass:before {
+  content: "";
+  position: absolute;
+  width: 300px;
+  aspect-ratio: 1;
+  right: -56px;
+  bottom: -184px;
+  border-radius: 50%;
+  border: 36px solid #ff612c;
+  box-shadow:
+    inset 0 0 0 10px #192924,
+    inset 0 0 0 11px #ffc788;
+  z-index: -1;
+  opacity: 0.76;
+}
+.pass-strip,
+.mail-caption,
+.mail-bubble time,
+.contact-line time {
+  font: 600 11px monospace;
+  letter-spacing: 0.04em;
+}
+.pass-strip {
+  padding-bottom: 14px;
+  border-bottom: 1px dashed #f8ecd16b;
+}
+.pass-strip i {
+  flex: 1;
+  height: 10px;
+  background: repeating-linear-gradient(to right, #f8edd3 0 5px, transparent 5px 10px);
+  opacity: 0.45;
+}
+.identity {
+  margin: 24px 0 16px;
+}
+.identity .portrait {
+  box-shadow:
+    0 0 0 3px #192924,
+    0 0 0 4px #fff7df;
+}
+.identity h2 {
+  font-size: clamp(23px, 3vw, 32px);
+  line-height: 1.1;
+  margin: 0 0 10px;
+  letter-spacing: -0.04em;
+}
+.studio-pass p {
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 80%;
+  margin: 0;
+  white-space: pre-wrap;
+  text-shadow: 0 1px 4px #15211b;
+}
+.numbers,
+.profile-actions {
+  font-size: 14px;
+  flex: none;
+}
+.numbers [aria-pressed="true"] {
+  color: #ffac73;
+}
+.profile-actions {
+  margin-left: auto;
+  gap: 8px;
+}
+.profile-actions button,
+.profile-tabs button:nth-child(n + 3) {
+  border-radius: 5px;
+  padding: 9px 14px;
+}
+.profile-actions button {
+  background: #192924;
+  border: 1px solid #fff7df70;
+}
+.profile-actions button:first-child {
+  background: #fff7df;
+  color: #192924;
+}
+.profile-tabs {
+  border-bottom: 1px solid var(--line);
+  margin: 18px 0;
+  gap: 16px;
+}
+.profile-tabs button {
+  font-size: 14px;
+  height: 46px;
+}
+.profile-tabs [aria-pressed="true"] {
+  box-shadow: inset 0 -3px #ff612c;
+}
+.profile-tabs button:nth-child(3) {
+  margin-left: auto;
+}
+.profile-tabs button:nth-child(n + 3) {
+  color: var(--accent);
+  padding: 0;
+}
+.prints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.print {
+  flex-direction: column;
+  justify-content: start;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  text-align: left;
+  padding: 0 0 14px;
+  gap: 9px;
+}
+.print-img {
+  height: auto;
+  aspect-ratio: 1.3;
+  position: relative;
+  overflow: hidden;
+  background: var(--field);
+}
+.print-img img {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.45s;
+  object-fit: cover;
+}
+.print-img svg {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  color: white;
+  filter: drop-shadow(1px 2px 2px #222);
+}
+.print:hover img {
+  transform: scale(1.06);
+}
+.print small,
+.print strong,
+.print p,
+.print b {
+  margin: 0 12px;
+}
+.print small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 12px monospace;
+  opacity: 0.8;
+}
+.print small:first-child {
+  margin-top: 14px;
+}
+.print small svg:last-child {
+  margin-left: auto;
+}
+.print small:last-child {
+  margin-top: auto;
+}
+.print b {
+  color: var(--accent);
+}
+.print p {
+  line-height: 1.6;
+  font-size: 13px;
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.contact-line {
+  width: 100%;
+  text-align: left;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.contact-line span:not(.portrait) {
+  flex: 1;
+  min-width: 0;
+}
+.contact-line small,
+.contact-line b {
+  display: block;
+  margin-top: 5px;
+}
+.contact-line small {
+  opacity: 0.75;
+  font-weight: 400;
+}
+.contact-line time {
+  align-self: start;
+  line-height: 1.6;
+}
+.contact-line b,
+.mail-icon b {
+  width: max-content;
+  min-width: 18px;
+  border-radius: 20px;
+  color: #181d18;
+  background: #ff7941;
+  font: bold 12px/18px monospace;
+  padding: 0 4px;
+  text-align: center;
+  margin-left: auto;
+}
+.lookup,
+.compose {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  padding: 6px 10px;
+}
+.lookup input,
+.compose textarea {
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 4px;
+  resize: none;
+}
+.social input::placeholder,
+.social textarea::placeholder {
+  color: inherit;
+  opacity: 0.66;
+}
+.mail-caption {
+  margin-top: 26px;
+}
+.mail-caption button {
+  color: var(--accent);
+  font-size: 14px;
+}
+.social .older {
+  display: flex;
+  margin: 18px auto;
+  color: var(--accent);
+  font-size: 14px;
+}
+.conversation-log {
+  overflow-anchor: none;
+}
+.mail-bubble {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.mail-bubble > div {
+  max-width: 79%;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 6px;
+}
+.mail-bubble time {
+  opacity: 0.7;
+}
+.mail-bubble p {
+  background: var(--field);
+  border-radius: 0 14px 14px 14px;
+  margin: 0;
+  white-space: pre-wrap;
+  padding: 10px 14px;
+  line-height: 1.6;
+}
+.mail-bubble.out {
+  flex-direction: row-reverse;
+}
+.mail-bubble.out > div {
+  align-items: end;
+}
+.mail-bubble.out p {
+  background: #f8d593;
+  color: #20241e;
+  border-radius: 14px 0 14px 14px;
+}
+.mail-bubble p button {
+  display: flex;
+  margin-top: 8px;
+  border-top: 1px solid #91826977;
+  padding-top: 8px;
+  width: 100%;
+  justify-content: start;
+  font-size: 14px;
+}
+.compose {
+  margin: 12px 20px 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.compose textarea {
+  line-height: 1.5;
+  font-size: 16px;
+}
+.compose .dark {
+  border-radius: 6px;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+}
+.quote {
+  flex-basis: 100%;
+  font-size: 14px;
+  margin: 8px 0;
+  border-left: 3px solid #fb612c;
+  padding-left: 10px;
+  min-width: 0;
+}
+.quote span {
+  flex: 1;
+}
+.mail-icon {
+  position: relative;
+  width: 32px;
+  height: 38px;
+  flex: none;
+}
+.mail-icon b {
+  position: absolute;
+  top: 0;
+  left: 18px;
+}
+@media (max-width: 1100px) and (min-width: 721px) {
+  .top .bar:has(.mail-icon) {
+    gap: 8px;
+  }
+  .bar:has(.mail-icon) .me > span:last-child {
+    display: none;
+  }
+  .bar:has(.mail-icon) .desk button:nth-last-child(-n + 2) {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  dialog.social,
+  dialog.social.wide {
+    max-width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .social-body {
+    height: 100dvh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .social-head {
+    padding: 8px 14px;
+  }
+  .studio-pass {
+    padding: 16px;
+  }
+  .studio-pass:before {
+    bottom: -246px;
+  }
+  .pass-strip {
+    gap: 6px;
+    font-size: 10px;
+  }
+  .identity {
+    flex-wrap: wrap;
+    margin: 20px 0 14px;
+  }
+  .identity > div:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  .profile-actions {
+    width: 100%;
+  }
+  .profile-actions button {
+    flex: 1;
+  }
+  .studio-pass p {
+    max-width: 90%;
+  }
+  .profile-tabs {
+    gap: 11px;
+  }
+  .profile-tabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .prints {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .print small {
+    font-size: 10px;
+    margin-inline: 8px;
+  }
+  .print strong {
+    font-size: 14px;
+  }
+  .compose {
+    margin: 10px 12px 16px;
+  }
+}
+@media (max-width: 360px) {
+  .profile-tabs svg {
+    display: none;
+  }
+  .profile-actions button {
+    padding: 9px;
+  }
+  .print small svg:last-child {
+    display: none;
+  }
+}

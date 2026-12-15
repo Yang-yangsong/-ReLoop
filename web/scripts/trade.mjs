@@ -18,7 +18,9 @@ async function visit(mobile = false, admin = false) {
   p.setDefaultTimeout(8000);
   p.on("pageerror", (err) => errors.push(err.message));
   users.push(p);
-  await p.goto("http://127.0.0.1:5173/");
+  const base = process.argv[2] || "http://127.0.0.1:5173/";
+  assert.equal(new URL(base).hostname, "127.0.0.1");
+  await p.goto(base);
   await p.locator("article").first().waitFor();
   if (mobile) await button(p, "我的").click();
   else await button(p, "登录").click();
@@ -27,7 +29,7 @@ async function visit(mobile = false, admin = false) {
   await p.locator("input[type=password]").fill(admin ? credentials.admin : randomUUID());
   await button(modal(p), admin ? "登录" : "注册并登录").click();
   if (admin) await p.getByText("市集管理", { exact: true }).waitFor();
-  else if (mobile) await button(modal(p), "关闭").click();
+  else if (mobile) await button(modal(p), "关闭社交窗口").click();
   else await modal(p).waitFor({ state: "hidden" });
   return p;
 }

@@ -11,7 +11,10 @@
 - **选物胶片**　A 卷向左滚动，B 卷画幅稍小，向右慢滚。鼠标悬停或键盘聚焦时当前卷暂停，两卷均可单独拖动，点选画面可查看商品。「减弱动效」可同时停止两卷自动播放。滚动页面可以展开相机镜组。
 - **校园市集**　初始数据含 26 件商品，首批显示 12 件。点击「显示更多」继续加载，点击「收起」回到首批。搜索、筛选和排序使用 `/api/productssyy/page`，首页展品独立使用 `/api/productssyy/showcase`。
 - **场景选物**　转动桌面视角、切换昼夜、控制唱片转动。点击物件标记可查看在售商品和价格。唱片仅作视觉展示。
-- **校园论坛**　支持按话题查看帖子、关联在售商品、回复和点赞。作者与管理员可删除内容。打开 `/#forum` 可直达校园问答。便签轮播 8 个话题、64 句对话，新回复逐条上推，支持暂停和切换话题。演示不会向论坛发送数据。
+- **同学主页**　登录后点击右上角头像或手机底栏「我的」。编辑资料支持拖动、方向键和缩放裁剪头像。主页可发帖、发布闲置和管理账户，点同学的头像可关注、私信或查看在售闲置与帖子。
+- **商品留言**　商品详情支持公开留言或单独私信卖家。只有留言作者和管理员可删除留言。
+- **私信**　点击信封查看未读和最近会话，搜索昵称或完整用户名。支持文字消息、分享帖子、向上加载历史。Enter 发送，Shift + Enter 换行。
+- **校园论坛**　支持图文和列表两种布局，可按话题查看帖子、关联在售商品、最多六图并指定封面、回复和点赞。可引用原帖转发，也可以选择同学私发。作者与管理员可删除内容。打开 `/#forum` 可直达校园问答。便签轮播 8 个话题、64 句对话，新回复逐条上推，支持暂停和切换话题。演示不会向论坛发送数据。
 
 ## 本地体验
 
@@ -37,11 +40,18 @@
 需要 PowerShell 7、JDK 21、Maven 3.9、Node.js 24、MySQL 8.4 和可访问的 Nacos。请从仓库根目录执行。
 
 1. 启动本机 MySQL 和 Nacos。开发环境使用 3306 和 8848。保留 Nacos 的客户端通信端口。将 Nacos 账号配置到环境变量 NACOS_USERNAME、NACOS_PASSWORD，或私有文件 `.runtime/nacos-admin.properties` 的 username、password 属性中。
-2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql` 和 `database/forum.sql`。已经有 26 件样例商品的旧库可单独导入 `database/textbooks.sql`，仅更新仍在售的原版设计书样例，保留订单快照。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
+2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql`、`database/forum.sql` 和 `database/social.sql`。已安装论坛的旧库升级时只需补导 `database/social.sql`，它会在用户库和商品库新增社交表。已经有 26 件样例商品的旧库可单独导入 `database/textbooks.sql`，仅更新仍在售的原版设计书样例，保留订单快照。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
 3. 执行 `mvn verify`，再执行 `pwsh -File scripts/start.ps1 -SecondProduct`。启动前先确认相应端口空闲。服务日志位于 `.runtime`。
 4. 执行 `npm ci --prefix web` 和 `npm run dev --prefix web`。前端转发 /api 到网关。
 5. 管理员用户名为 admin，初始密码来自本机私有配置的 admin 字段。避免在演示或截图中展示该文件。
 6. 停止应用使用 `pwsh -File scripts/stop.ps1`。该脚本仅处理本仓库记录的 Java 进程。前端在运行终端按 Ctrl+C 结束。
+
+## 社交数据与同步
+
+- `/api/userssyy/profiles` 只返回公开资料和关注关系。客户端裁剪后只提交 384 × 384 的 JPEG 头像，服务端再次解码、检查并重编码。用户库保留当前头像，重新裁剪时使用已保存的方图。
+- `/api/userssyy/inbox/watch` 和 `/api/forumsyy/watch` 使用异步长轮询。无更新时约 8 秒返回，收到新游标后再取内容。私信只通知收发双方，以发送者与客户端消息编号去重。最近会话取前 100 个，聊天记录每次向前读取 40 条。新帖在多商品实例间通过共享库同步。离线时页面重试，重新打开后从数据库读取历史。
+- `/api/productssyy/{id}/comments` 用于公开商品留言。帖子和商品照片通过商品服务上传，发帖时校验每张图的上传者。头像和发布照片均为公开内容。私信仅限登录的会话参与者查询。
+- 仅本机模式可用普通窗口和 InPrivate 窗口各登录一个账号演示。两个窗口均打开 [本机论坛](http://127.0.0.1:5173/reloop/#forum)。手机尺寸可以用浏览器设备模拟切换，本机回环地址不会向局域网开放。
 
 ## 交易一致性
 
@@ -55,6 +65,7 @@
 | --- | --- |
 | `mvn verify` | 三个业务模块共 12 项单元测试 |
 | `node tests/market.mjs` | 53 次 HTTP 请求，包含 12 路并发抢购、越权、重复请求、状态与价格校验 |
+| `node tests/social.mjs` | 三个账号验证私信隔离、去重、已读、关注、留言和转发。仅本机模式在命令末尾加 `http://127.0.0.1:5173/reloop/api/` |
 | `node tests/forum.mjs` | 双账号论坛接口、幂等点赞与权限隔离 |
 | `pwsh -File tests/outage.ps1` | 临时隔离订单实例，模拟商品端不可达，检查 503 和数据库恢复结果 |
 | `cd web` 后执行 `node scripts/docs.mjs` | 三组 Swagger 文档与真实分类请求 |
@@ -70,6 +81,8 @@
 | `node scripts/opening.mjs` | 横竖屏片头、重播、跳过、无进度条 |
 | `node scripts/tour.mjs` | 3D 场景热点、昼夜、论坛打字演示 |
 | `node scripts/conversation.mjs` | 校园问答完整轮播、上推、暂停与减少动态效果模式 |
+| `node scripts/social.mjs` | 桌面与手机尺寸双会话验证头像、图文、私信、留言及转发。仅本机模式在命令末尾加 `http://127.0.0.1:5173/reloop/` |
+| `node scripts/loading.mjs` | 慢请求下的品牌加载动画与减弱动效偏好 |
 | `node scripts/board.mjs` | 浏览器发布、关联商品、评论、撤回 |
 | `npm run build` | TypeScript 类型检查与生产构建 |
 

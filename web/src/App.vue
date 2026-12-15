@@ -35,6 +35,16 @@ import ItemSpread from "./ItemSpread.vue";
 import MarketSort from "./MarketSort.vue";
 import Room from "./Room.vue";
 import Board from "./Board.vue";
+import SocialHub from "./SocialHub.vue";
+import Portrait from "./Portrait.vue";
+import { Mail } from "lucide-vue-next";
+import { openInbox, openProfile, unread, people } from "./social";
+const board = ref<InstanceType<typeof Board>>();
+function switchLayer(fn: () => void) {
+  board.value?.close();
+  close();
+  fn();
+}
 import Feature from "./Feature.vue";
 import {
   type Item,
@@ -262,7 +272,10 @@ function auth(body: { username: string; password: string }) {
     const next = returnTo.value;
     close();
     tell("你好，" + login.user.nickname);
-    if (next) await open(next);
+    if (next === "account") {
+      await nextTick();
+      openProfile(login.user.id);
+    } else if (next) await open(next);
     else if (isAdmin.value) await open("admin");
   });
 }
@@ -277,6 +290,7 @@ function profile() {
   action(async () => {
     const updated = await api<User>(U + "/" + user.value!.id, "PUT", { nickname: nickname.value });
     setLogin({ token: session.value!.token, user: updated });
+    if (people[updated.id]) people[updated.id].nickname = updated.nickname;
     tell("昵称已更新");
   });
 }
@@ -367,8 +381,17 @@ onMounted(async () => {
       >
         <component :is="night ? Sun : Moon" :size="19" />
       </button>
-      <button class="me" @click="go(user ? 'account' : 'login')">
-        <UserRound :size="20" /><span>{{ user?.nickname || "登录" }}</span>
+      <button class="mail-icon" v-if="user" @click="openInbox()" aria-label="私信列表">
+        <Mail :size="20" /><b v-if="unread">{{ unread > 99 ? "99+" : unread }}</b>
+      </button>
+      <button
+        class="me"
+        @click="user ? openProfile(user.id) : go('login')"
+        :aria-label="user ? '我的主页' : '登录'"
+      >
+        <Portrait v-if="user" :id="user.id" :size="30" /><UserRound v-else :size="20" /><span>{{
+          user?.nickname || "登录"
+        }}</span>
       </button>
     </div>
   </header>
@@ -459,7 +482,7 @@ onMounted(async () => {
         </button>
       </div>
     </section>
-    <Board :items="boardItems" @detail="detail" @login="go('login')" />
+    <Board ref="board" :items="boardItems" @detail="detail" @login="go('login')" />
   </main>
   <footer class="wrap">
     <div class="logo"><img src="/take-two.svg" alt="" />转场 <b>TAKE TWO</b></div>
@@ -472,7 +495,7 @@ onMounted(async () => {
     ><button @click="jump('forum')"><MessageCircle />论坛</button>
     <button class="add" @click="sell()"><Plus />发布</button>
     <button @click="orders"><ShoppingBag />订单</button
-    ><button @click="go('account')"><UserRound />我的</button>
+    ><button @click="user ? openProfile(user.id) : go('account')"><UserRound />我的</button>
   </nav>
   <dialog
     ref="modal"
@@ -506,6 +529,7 @@ onMounted(async () => {
       @heart="heart(selected.id)"
       @buy="panel === 'buy' ? buy() : go('buy')"
       @manage="go('account')"
+      @login="show('login')"
       @back="show('detail')"
       @close="close"
       @select="detail($event, selection)"
@@ -711,5 +735,13 @@ onMounted(async () => {
       <div v-if="note" class="toast" role="status">{{ note }}</div>
     </div>
   </dialog>
+  <SocialHub
+    @login="switchLayer(() => go('login'))"
+    @write="switchLayer(() => board?.write())"
+    @sell="switchLayer(() => sell())"
+    @manage="switchLayer(() => go('account'))"
+    @product="(p) => switchLayer(() => detail(p))"
+    @post="(id) => switchLayer(() => board?.openPostId(id))"
+  />
   <div v-if="note && !panel" class="toast" role="status">{{ note }}</div>
 </template>

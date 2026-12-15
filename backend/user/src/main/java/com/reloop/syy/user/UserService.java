@@ -39,6 +39,10 @@ class UserService implements ApplicationRunner {
     );
   }
 
+  void edit(long id, String nickname) {
+    users.edit(id, nickname);
+  }
+
   void register(String username, String password, String nick) {
     require(!username.equalsIgnoreCase("admin"), 409, "用户名已占用");
     users.create(

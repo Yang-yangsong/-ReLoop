@@ -24,6 +24,7 @@ try {
   $sql+=Get-Content database/collection.sql -Raw -Encoding utf8
   $sql+=Get-Content database/textbooks.sql -Raw -Encoding utf8
   $sql+=Get-Content database/forum.sql -Raw -Encoding utf8
+  $sql+=Get-Content database/social.sql -Raw -Encoding utf8
   $sql | & "$Bin\mysql.exe" --no-defaults --default-character-set=utf8mb4 -h '127.0.0.1' -P 3306 -u root
   if ($LASTEXITCODE) {throw 'MySQL bootstrap failed'}
   Write-Output 'ReLoop databases initialized'

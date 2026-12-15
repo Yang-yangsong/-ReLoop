@@ -7,9 +7,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.async.DeferredResult;
 
 @RestController
 @RequestMapping("/api/forumsyy")
@@ -17,8 +20,10 @@ class ForumController {
 
   private final ForumService service;
   private final ForumMapper db;
+  private final ForumUpdates updates;
 
-  ForumController(ForumService service, ForumMapper db) {
+  ForumController(ForumService service, ForumMapper db, ForumUpdates updates) {
+    this.updates = updates;
     this.service = service;
     this.db = db;
   }
@@ -27,7 +32,9 @@ class ForumController {
     @NotBlank @Pattern(regexp = "分享|问答|求购") String topic,
     @NotBlank @Size(max = 70) String title,
     @NotBlank @Size(max = 1200) String content,
-    @Positive Long productId
+    @Positive Long productId,
+    @Positive Long sourceId,
+    @Size(max = 6) List<@NotNull @Pattern(regexp = "[a-f0-9-]{36}[.]jpg") String> images
   ) {}
 
   record Response(@NotBlank @Size(max = 500) String content) {}
@@ -42,10 +49,16 @@ class ForumController {
   @Operation(summary = "按话题与游标浏览校园论坛")
   public Api<List<ForumMapper.Post>> list(
     @RequestParam(required = false) String topic,
+    @RequestParam(required = false) Long author,
     @RequestParam(defaultValue = "9223372036854775807") long before,
     @AuthenticationPrincipal Jwt principal
   ) {
-    return ok(db.list(topic, before, viewer(principal)));
+    return ok(db.list(topic, before, viewer(principal), author));
+  }
+
+  @GetMapping("/watch")
+  public DeferredResult<Api<Long>> watch(@RequestParam long after) {
+    return updates.events.watch(0, after, db::head);
   }
 
   @GetMapping("/{id}")
@@ -57,7 +70,9 @@ class ForumController {
   @PostMapping
   @Operation(summary = "发帖，可关联一件在售商品")
   public Api<ForumMapper.Post> create(@Valid @RequestBody Draft body) {
-    return ok(service.create(body, service.author()));
+    var saved = service.create(body, service.author());
+    updates.events.notifyChange(0, saved.id());
+    return ok(saved);
   }
 
   @GetMapping("/{id}/replies")
@@ -97,5 +112,28 @@ class ForumController {
   public Api<Void> remove(@PathVariable long id, @PathVariable long reply) {
     require(db.removeReply(id, reply, Identity.id(), Identity.admin()) == 1, 403, "无法删除该回复");
     return ok(null);
+  }
+}
+
+@Component
+class ForumUpdates {
+
+  final Updates events = new Updates();
+  private final ForumMapper db;
+  private long head;
+
+  ForumUpdates(ForumMapper db) {
+    this.db = db;
+  }
+
+  // 其它商品实例发布的帖子也会触发通知，每个实例合并为一次轻量查询。
+  @Scheduled(fixedDelay = 900)
+  public void checkFeed() {
+    if (!events.waiting()) return;
+    long current = db.head();
+    if (current != head) {
+      head = current;
+      events.notifyChange(0, current);
+    }
   }
 }

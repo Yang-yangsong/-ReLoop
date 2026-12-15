@@ -19,9 +19,11 @@ class ImageController {
 
   private final Path root = Path.of("uploads").toAbsolutePath();
   private final ProductService service;
+  private final ForumMapper forum;
 
-  ImageController(ProductService service) {
+  ImageController(ProductService service, ForumMapper forum) {
     this.service = service;
+    this.forum = forum;
   }
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -50,13 +52,22 @@ class ImageController {
         params.setSourceSubsampling(sample, sample, 0, 0);
         var g = image.createGraphics();
         try {
-          g.drawImage(reader.read(0, params), 0, 0, image.getWidth(), image.getHeight(), java.awt.Color.WHITE, null);
+          g.drawImage(
+            reader.read(0, params),
+            0,
+            0,
+            image.getWidth(),
+            image.getHeight(),
+            java.awt.Color.WHITE,
+            null
+          );
         } finally {
           g.dispose();
         }
         Files.createDirectories(root);
         String key = UUID.randomUUID() + ".jpg";
         ImageIO.write(image, "jpg", root.resolve(key).toFile());
+        forum.upload(key, com.reloop.syy.core.Identity.id());
         return Api.ok(key);
       } finally {
         reader.dispose();

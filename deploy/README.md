@@ -20,7 +20,7 @@ npm run build --prefix web -- --base=/reloop/
 
 - `reloop-db.service` 和 `reloop.service` 使用各自同名的无登录系统用户。放入 `/etc/systemd/system/`，执行 `systemctl daemon-reload`。数据目录分别为 `/var/lib/reloop-db`、`/var/lib/reloop`，权限 0700。上传图片位于 `/var/lib/reloop/uploads`。发布时保留这些目录。
 - 数据库使用 `/etc/reloop/mysql.cnf`，仅监听回环 13306。全新数据目录先在禁用网络的条件下初始化并配置随机管理密码。管理客户端配置 `/etc/reloop/db-admin.cnf` 仅供 root 使用，指定受限套接字 `/run/reloop-db/mysql.sock`，应用不使用管理账号。
-- 新建三个 utf8mb4 库 `reloop_user`、`reloop_product`、`reloop_order`。分别创建来源为 127.0.0.1 的同名用户，各自只授予本库 SELECT、INSERT、UPDATE、DELETE。仅新库按顺序导入 `database/schema.sql`、`database/collection.sql` 和 `database/forum.sql`。不从开发机迁移账号、订单或密钥。
+- 新建三个 utf8mb4 库 `reloop_user`、`reloop_product`、`reloop_order`。分别创建来源为 127.0.0.1 的同名用户，各自只授予本库 SELECT、INSERT、UPDATE、DELETE。仅新库按顺序导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql`、`database/forum.sql` 和 `database/social.sql`。已有论坛库升级到社交版时，先备份再执行 `database/social.sql`。不从开发机迁移账号、订单或密钥。
 - 将 `DB_HOST=127.0.0.1:13306`、`DB_USER`、`DB_PRODUCT`、`DB_ORDER`、`JWT_SECRET`、`INTERNAL_TOKEN` 和 `ADMIN_PASSWORD` 分行写入服务器 `/etc/reloop/app.env`。三个 DB 变量分别是对应用户的密码。建议每项密码和密钥各自随机生成 32 字节并编码为十六进制。两个私密配置文件均为 root 所有，权限 0600，勿放入版本目录或 Git。admin 只在首次启动时创建，后续更改环境变量不会重置该账号。
 - 数据库就绪后启动应用，确认 18091、18092、18093 仅在本机监听。将 `reloop-limits.conf` 加载到 Nginx 的 http 块，将 `reloop.conf` 引入对应 HTTPS server 块。备份原配置，通过 `nginx -t` 后平滑重载。验证原站、转场、受保护的接口及资源后，用 `systemctl enable reloop-db reloop` 启用自启动。
 - 通过 `systemctl status reloop reloop-db`、`free -m` 和 `/proc/pressure/memory` 检查运行情况。共享小内存主机应关注其他应用的峰值，避免并发大图上传。MySQL 关闭了二进制日志，需另行备份三个库和上传目录。下线时只移除转场的 Nginx 引用并检查配置、平滑重载，再停止转场服务，保留持久数据。
