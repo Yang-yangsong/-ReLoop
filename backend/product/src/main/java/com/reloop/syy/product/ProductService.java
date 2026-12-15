@@ -36,7 +36,9 @@ class ProductService {
     @Positive long categoryId,
     @NotNull @Positive @Digits(integer = 8, fraction = 2) BigDecimal price,
     @NotBlank
-    @Pattern(regexp = "phones|camera|film|lens|bag|books|lamp|ball|vinyl|cup|binoculars|pencils|tote|instant|mouse|skate|speaker|notebook|cap|console|mug|clock|racket|radio|keyboard|cassette|[a-f0-9-]{36}[.]jpg")
+    @Pattern(
+      regexp = "phones|camera|film|lens|bag|books|lamp|ball|vinyl|cup|binoculars|pencils|tote|instant|mouse|skate|speaker|notebook|cap|console|mug|clock|racket|radio|keyboard|cassette|[a-f0-9-]{36}[.]jpg"
+    )
     String image,
     @NotBlank @Size(max = 12) String quality,
     @NotBlank @Size(max = 40) String location
@@ -61,6 +63,7 @@ class ProductService {
       id = db.latest();
     } else {
       require(db.edit(id, Identity.id(), draft) == 1, 409, "请检查商品归属和状态");
+      db.resubmitted(id, Identity.id());
     }
     return db.get(id);
   }

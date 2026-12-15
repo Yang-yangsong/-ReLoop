@@ -39,9 +39,11 @@ interface ProductMapper {
   Product get(long id);
 
   @Select(
-    "SELECT " + fields + " FROM product WHERE id IN (" +
-    "SELECT MIN(id) FROM product WHERE status='ON_SALE' AND image NOT LIKE '%.jpg' GROUP BY image" +
-    ") ORDER BY id DESC LIMIT 60"
+    "SELECT " +
+      fields +
+      " FROM product WHERE id IN (" +
+      "SELECT MIN(id) FROM product WHERE status='ON_SALE' AND image NOT LIKE '%.jpg' GROUP BY image" +
+      ") ORDER BY id DESC LIMIT 60"
   )
   List<Product> showcase();
 
@@ -96,6 +98,15 @@ interface ProductMapper {
     """
   )
   int edit(long id, long seller, ProductService.Draft p);
+
+  @Insert(
+    """
+    INSERT INTO admin_event(actor,action,target,detail)
+    SELECT #{seller},'RESUBMIT',#{id},'' FROM DUAL WHERE EXISTS(
+      SELECT 1 FROM admin_event WHERE target=#{id} AND action IN ('WITHDRAW','REJECT'))
+    """
+  )
+  void resubmitted(long id, long seller);
 
   @Update("UPDATE product SET status=#{status} WHERE id=#{id} AND status='PENDING'")
   int audit(long id, String status);

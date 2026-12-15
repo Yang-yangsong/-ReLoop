@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/productssyy/{id}/comments")
 class CommentController {
 
+  private final DeskMapper desk;
   private final ProductMapper products;
   private final ForumMapper db;
   private final ForumService forum;
 
-  CommentController(ProductMapper products, ForumMapper db, ForumService forum) {
+  CommentController(ProductMapper products, ForumMapper db, ForumService forum, DeskMapper desk) {
+    this.desk = desk;
     this.products = products;
     this.db = db;
     this.forum = forum;
@@ -42,9 +44,11 @@ class CommentController {
     return ok(null);
   }
 
+  @org.springframework.transaction.annotation.Transactional
   @DeleteMapping("/{comment}")
   public Api<Void> remove(@PathVariable long id, @PathVariable long comment) {
     require(db.removeComment(id, comment, Identity.id(), Identity.admin()) == 1, 403, "只能删除自己的留言");
+    if (Identity.admin()) desk.log(Identity.id(), "DELETE_COMMENT", comment, "商品 #" + id);
     return ok(null);
   }
 }

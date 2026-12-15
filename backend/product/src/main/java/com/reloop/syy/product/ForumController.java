@@ -18,11 +18,13 @@ import org.springframework.web.context.request.async.DeferredResult;
 @RequestMapping("/api/forumsyy")
 class ForumController {
 
+  private final DeskMapper desk;
   private final ForumService service;
   private final ForumMapper db;
   private final ForumUpdates updates;
 
-  ForumController(ForumService service, ForumMapper db, ForumUpdates updates) {
+  ForumController(ForumService service, ForumMapper db, ForumUpdates updates, DeskMapper desk) {
+    this.desk = desk;
     this.updates = updates;
     this.service = service;
     this.db = db;
@@ -38,6 +40,8 @@ class ForumController {
   ) {}
 
   record Response(@NotBlank @Size(max = 500) String content) {}
+
+  record Removal(@NotBlank @Size(max = 240) String reason) {}
 
   record Vote(@NotNull Boolean liked) {}
 
@@ -100,17 +104,22 @@ class ForumController {
     return ok(service.like(id, body.liked()));
   }
 
+  @org.springframework.transaction.annotation.Transactional
   @DeleteMapping("/{id}")
   @Operation(summary = "作者或管理员删除帖子")
-  public Api<Void> delete(@PathVariable long id) {
+  public Api<Void> delete(@PathVariable long id, @Valid @RequestBody(required = false) Removal body) {
+    String reason = body == null ? "" : body.reason();
     require(db.delete(id, Identity.id(), Identity.admin()) == 1, 403, "无法删除该帖");
+    if (Identity.admin()) desk.log(Identity.id(), "DELETE_POST", id, reason.strip());
     return ok(null);
   }
 
+  @org.springframework.transaction.annotation.Transactional
   @DeleteMapping("/{id}/replies/{reply}")
   @Operation(summary = "作者或管理员删除回复")
   public Api<Void> remove(@PathVariable long id, @PathVariable long reply) {
     require(db.removeReply(id, reply, Identity.id(), Identity.admin()) == 1, 403, "无法删除该回复");
+    if (Identity.admin()) desk.log(Identity.id(), "DELETE_REPLY", reply, "帖子 #" + id);
     return ok(null);
   }
 }

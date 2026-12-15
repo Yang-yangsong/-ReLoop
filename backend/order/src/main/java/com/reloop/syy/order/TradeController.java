@@ -21,6 +21,25 @@ class TradeController {
     this.service = service;
   }
 
+  record Overview(TradeMapper.Summary summary, List<TradeMapper.Day> days) {}
+
+  @GetMapping("/admin/summary")
+  public Api<Overview> overview() {
+    Identity.checkAdmin();
+    return ok(new Overview(db.summary(), db.week()));
+  }
+
+  @GetMapping("/admin/search")
+  public Api<List<TradeMapper.Trade>> search(
+    @RequestParam(defaultValue = "") String q,
+    @RequestParam(defaultValue = "") String state,
+    @RequestParam(defaultValue = "1") int page
+  ) {
+    Identity.checkAdmin();
+    require(page > 0 && page <= 100000 && q.length() <= 70, 400, "查询条件无效");
+    return ok(db.search(q.strip(), state, (page - 1) * 12));
+  }
+
   record Buy(@Positive long productId) {}
 
   @PostMapping

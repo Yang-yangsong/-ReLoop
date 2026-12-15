@@ -5,6 +5,42 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 interface UserMapper {
+  record Event(
+    long id,
+    long actor,
+    String action,
+    long target,
+    String detail,
+    java.time.LocalDateTime createdAt
+  ) {}
+
+  @Insert(
+    "INSERT INTO admin_event(actor,action,target,detail) VALUES(#{actor},#{action},#{target},#{detail})"
+  )
+  void log(long actor, String action, long target, String detail);
+
+  @Select(
+    "SELECT id,actor,action,target,detail,created_at FROM admin_event WHERE id<#{before} ORDER BY id DESC LIMIT 25"
+  )
+  List<Event> logs(long before);
+
+  record Counts(long total, long disabled, long today) {}
+
+  @Select(
+    "SELECT COUNT(*) total,COALESCE(SUM(enabled=0),0) disabled,COALESCE(SUM(created_at>=CURDATE()),0) today FROM sys_user"
+  )
+  Counts counts();
+
+  @Select(
+    """
+    SELECT id,username,nickname,role,enabled FROM sys_user
+    WHERE (#{q}='' OR LOCATE(#{q},username)>0 OR LOCATE(#{q},nickname)>0 OR CAST(id AS CHAR)=#{q})
+    AND (#{state}='' OR (#{state}='ACTIVE' AND enabled=1) OR (#{state}='DISABLED' AND enabled=0) OR (#{state}='ADMIN' AND role='ADMIN'))
+    ORDER BY id DESC LIMIT 13 OFFSET #{offset}
+    """
+  )
+  List<User> search(String q, String state, int offset);
+
   record User(long id, String username, String nickname, String role, boolean enabled) {}
 
   record Account(long id, String passwordHash) {}
@@ -23,7 +59,7 @@ interface UserMapper {
   @Update("UPDATE sys_user SET nickname=#{nick} WHERE id=#{id}")
   void edit(long id, String nick);
 
-  @Update("UPDATE sys_user SET enabled=#{enabled} WHERE id=#{id} AND role='USER'")
+  @Update("UPDATE sys_user SET enabled=#{enabled} WHERE id=#{id} AND role='USER' AND enabled!=#{enabled}")
   int status(long id, boolean enabled);
 
   @Select(

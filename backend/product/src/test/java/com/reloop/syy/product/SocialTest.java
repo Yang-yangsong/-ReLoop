@@ -12,7 +12,7 @@ class SocialTest {
   @Test
   void optionalSellerDoesNotRequireUnboxing() {
     var db = mock(ProductMapper.class);
-    var controller = new ProductController(mock(ProductService.class), db);
+    var controller = new ProductController(mock(ProductService.class), db, mock(DeskMapper.class));
     for (Long seller : new Long[] { null, 3L }) {
       controller.market(null, null, null, null, null, "new", false, seller, 1, 12);
       verify(db).list("ON_SALE", seller, null, null, null, null, "new", 12, 0);

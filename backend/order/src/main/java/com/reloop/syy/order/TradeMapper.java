@@ -7,6 +7,35 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 interface TradeMapper {
+  record Summary(
+    long total,
+    long completed,
+    long pending,
+    long cancelled,
+    BigDecimal volume,
+    java.time.LocalDate today
+  ) {}
+
+  @Select(
+    """
+    SELECT COUNT(*) total,COALESCE(SUM(status='COMPLETED'),0) completed,
+    COALESCE(SUM(status='PENDING'),0) pending,COALESCE(SUM(status='CANCELLED'),0) cancelled,
+    COALESCE(SUM(IF(status='COMPLETED',price,0)),0) volume,CURDATE() today FROM trade_order
+    """
+  )
+  Summary summary();
+
+  record Day(java.time.LocalDate day, long completed, BigDecimal volume) {}
+
+  @Select(
+    """
+    SELECT DATE(updated_at) day,COUNT(*) completed,SUM(price) volume FROM trade_order
+    WHERE status='COMPLETED' AND updated_at>=CURDATE()-INTERVAL 6 DAY
+    GROUP BY DATE(updated_at) ORDER BY day
+    """
+  )
+  List<Day> week();
+
   record Trade(
     String id,
     long buyerId,
@@ -24,6 +53,13 @@ interface TradeMapper {
     "INSERT INTO trade_order(id,buyer_id,product_id,request_key,status) VALUES(#{id},#{buyer},#{product},#{key},'CREATING')"
   )
   void prepare(String id, long buyer, long product, String key);
+
+  @Select(
+    "SELECT " +
+      FIELDS +
+      " FROM trade_order WHERE (#{state}='' OR status=#{state}) AND (#{q}='' OR LOCATE(#{q},id)>0 OR LOCATE(#{q},product_name)>0 OR CAST(product_id AS CHAR)=#{q}) ORDER BY created_at DESC,id LIMIT 13 OFFSET #{offset}"
+  )
+  List<Trade> search(String q, String state, int offset);
 
   @Select("SELECT " + FIELDS + " FROM trade_order WHERE id=#{id}")
   Trade get(String id);

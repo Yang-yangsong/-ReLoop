@@ -40,7 +40,7 @@
 需要 PowerShell 7、JDK 21、Maven 3.9、Node.js 24、MySQL 8.4 和可访问的 Nacos。请从仓库根目录执行。
 
 1. 启动本机 MySQL 和 Nacos。开发环境使用 3306 和 8848。保留 Nacos 的客户端通信端口。将 Nacos 账号配置到环境变量 NACOS_USERNAME、NACOS_PASSWORD，或私有文件 `.runtime/nacos-admin.properties` 的 username、password 属性中。
-2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql`、`database/forum.sql` 和 `database/social.sql`。已安装论坛的旧库升级时只需补导 `database/social.sql`，它会在用户库和商品库新增社交表。已经有 26 件样例商品的旧库可单独导入 `database/textbooks.sql`，仅更新仍在售的原版设计书样例，保留订单快照。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
+2. 执行 `pwsh -File scripts/local-db.ps1`，按提示输入本机 MySQL 管理密码。仅在初始化时使用管理员。脚本生成随机服务密码，分库授权并依次导入 `database/schema.sql`、`database/collection.sql`、`database/textbooks.sql`、`database/forum.sql`、`database/social.sql` 和 `database/admin.sql`。旧版论坛库先补导 `database/social.sql`，已有社交表的库只需补导 `database/admin.sql`。已经有 26 件样例商品的旧库可单独导入 `database/textbooks.sql`，仅更新仍在售的原版设计书样例，保留订单快照。保留原有的 `.runtime/secrets.json`，已创建的用户不会在重复初始化时自动改密。
 3. 执行 `mvn verify`，再执行 `pwsh -File scripts/start.ps1 -SecondProduct`。启动前先确认相应端口空闲。服务日志位于 `.runtime`。
 4. 执行 `npm ci --prefix web` 和 `npm run dev --prefix web`。前端转发 /api 到网关。
 5. 管理员用户名为 admin，初始密码来自本机私有配置的 admin 字段。避免在演示或截图中展示该文件。
@@ -52,6 +52,15 @@
 - `/api/userssyy/inbox/watch` 和 `/api/forumsyy/watch` 使用异步长轮询。无更新时约 8 秒返回，收到新游标后再取内容。私信只通知收发双方，以发送者与客户端消息编号去重。最近会话取前 100 个，聊天记录每次向前读取 40 条。新帖在多商品实例间通过共享库同步。离线时页面重试，重新打开后从数据库读取历史。
 - `/api/productssyy/{id}/comments` 用于公开商品留言。帖子和商品照片通过商品服务上传，发帖时校验每张图的上传者。头像和发布照片均为公开内容。私信仅限登录的会话参与者查询。
 - 仅本机模式可用普通窗口和 InPrivate 窗口各登录一个账号演示。两个窗口均打开 [本机论坛](http://127.0.0.1:5173/reloop/#forum)。手机尺寸可以用浏览器设备模拟切换，本机回环地址不会向局域网开放。
+
+## 市集管理
+
+[本机私有预览后台](http://127.0.0.1:5173/reloop/#admin) 和 [开发版后台](http://127.0.0.1:5173/#admin) 都需要管理员身份。也可从「我的主页 → 账户管理 → 市集管理」进入。仅在首次建库时初始化 `admin`，本机使用 `.runtime/secrets.json` 中的 `admin` 值。生产环境单独初始化，勿将该文件、口令或令牌打包到前端。
+
+- 运营总览显示待审核、待处理、用户及帖子数量。商品审核可以预览图片与详情，驳回、下架要写明原因。卖家在「账户管理 → 我的发布」查看意见，编辑后重新送审。已预订或售出的商品不能被强制下架。
+- 用户管理可查找、停用及启用普通用户。管理员不可停用。帖子管理支持筛选、查看图文、确认后移除帖子和关联回复。
+- 登录用户可举报其他人的帖子与商品。同一用户对同一内容只能有一份待处理举报。管理员可先核查原内容，必要时单独下架商品或删除帖子，再写明举报结论。结案本身不删除内容。
+- 交易统计按数据库时间汇总，成交金额仅累计已完成的模拟订单。每日成交按订单完成时的更新时间统计。操作日志按时间合并用户、商品服务的记录，只有升级后发生的操作有记录。
 
 ## 交易一致性
 
@@ -65,6 +74,7 @@
 | --- | --- |
 | `mvn verify` | 三个业务模块共 12 项单元测试 |
 | `node tests/market.mjs` | 53 次 HTTP 请求，包含 12 路并发抢购、越权、重复请求、状态与价格校验 |
+| `node tests/admin.mjs` | 本机管理权限、举报去重、审核和重复处理、日志。私有预览加参数 `http://127.0.0.1:5173/reloop/api/` |
 | `node tests/social.mjs` | 三个账号验证私信隔离、去重、已读、关注、留言和转发。仅本机模式在命令末尾加 `http://127.0.0.1:5173/reloop/api/` |
 | `node tests/forum.mjs` | 双账号论坛接口、幂等点赞与权限隔离 |
 | `pwsh -File tests/outage.ps1` | 临时隔离订单实例，模拟商品端不可达，检查 503 和数据库恢复结果 |
@@ -81,6 +91,7 @@
 | `node scripts/opening.mjs` | 横竖屏片头、重播、跳过、无进度条 |
 | `node scripts/tour.mjs` | 3D 场景热点、昼夜、论坛打字演示 |
 | `node scripts/conversation.mjs` | 校园问答完整轮播、上推、暂停与减少动态效果模式 |
+| `node scripts/admin.mjs` | 前台举报、后台核查、审核反馈、日夜布局与退出登录。私有预览加参数 `http://127.0.0.1:5173/reloop/` |
 | `node scripts/social.mjs` | 桌面与手机尺寸双会话验证头像、图文、私信、留言及转发。仅本机模式在命令末尾加 `http://127.0.0.1:5173/reloop/` |
 | `node scripts/loading.mjs` | 慢请求下的品牌加载动画与减弱动效偏好 |
 | `node scripts/board.mjs` | 浏览器发布、关联商品、评论、撤回 |

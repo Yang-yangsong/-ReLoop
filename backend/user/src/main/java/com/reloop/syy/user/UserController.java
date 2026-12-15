@@ -29,7 +29,30 @@ class UserController {
 
   record Profile(@NotBlank @Size(max = 32) String nickname) {}
 
-  record Status(@NotNull Boolean enabled) {}
+  record Status(@NotNull Boolean enabled, @Size(max = 240) String reason) {}
+
+  @GetMapping("/admin/summary")
+  public Api<UserMapper.Counts> summary() {
+    Identity.checkAdmin();
+    return ok(users.counts());
+  }
+
+  @GetMapping("/admin/logs")
+  public Api<List<UserMapper.Event>> logs(@RequestParam(defaultValue = "9223372036854775807") long before) {
+    Identity.checkAdmin();
+    return ok(users.logs(before));
+  }
+
+  @GetMapping("/admin/search")
+  public Api<List<UserMapper.User>> search(
+    @RequestParam(defaultValue = "") String q,
+    @RequestParam(defaultValue = "") String state,
+    @RequestParam(defaultValue = "1") int page
+  ) {
+    Identity.checkAdmin();
+    require(page > 0 && page <= 100000 && q.length() <= 70, 400, "查询条件无效");
+    return ok(users.search(q.strip(), state, (page - 1) * 12));
+  }
 
   @PostMapping("/register")
   @Operation(summary = "注册普通账号，用户名为 3–32 位字母、数字或下划线")
@@ -67,11 +90,18 @@ class UserController {
     return get(id);
   }
 
+  @org.springframework.transaction.annotation.Transactional
   @PutMapping("/{id}/status")
   @Operation(summary = "管理员启用或停用普通账号")
   public Api<Void> update(@PathVariable long id, @Valid @RequestBody Status body) {
     Identity.checkAdmin();
-    require(users.status(id, body.enabled()) == 1, 409, "无法更改该用户");
+    require(users.status(id, body.enabled()) == 1, 409, "无法更改该用户或状态已变化");
+    users.log(
+      Identity.id(),
+      body.enabled() ? "ENABLE" : "DISABLE",
+      id,
+      body.reason() == null ? "" : body.reason().strip()
+    );
     return ok(null);
   }
 

@@ -21,6 +21,7 @@ import Conversation from "./Conversation.vue";
 const props = defineProps<{ items: Item[] }>();
 const emit = defineEmits<{ login: []; detail: [Item] }>();
 import Portrait from "./Portrait.vue";
+import ReportButton from "./ReportButton.vue";
 import PhotoStory from "./PhotoStory.vue";
 import {
   forum as endpoint,
@@ -440,6 +441,12 @@ function remove(r?: Reply) {
             }}
           </button>
           <div class="relay">
+            <ReportButton
+              v-if="user && user.id !== current.authorId"
+              kind="POST"
+              :key="current.id"
+              :id="current.id"
+            />
             <button @click="write(current)"><Repeat2 :size="16" />转发到论坛</button
             ><button @click="signed() && openInbox(current)"><Send :size="15" />发给同学</button>
           </div>

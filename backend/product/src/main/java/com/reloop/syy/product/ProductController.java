@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 class ProductController {
 
+  private final DeskMapper desk;
   private final ProductService service;
   private final ProductMapper db;
 
-  ProductController(ProductService service, ProductMapper db) {
+  ProductController(ProductService service, ProductMapper db, DeskMapper desk) {
+    this.desk = desk;
     this.service = service;
     this.db = db;
   }
@@ -97,13 +99,21 @@ class ProductController {
     return ok(service.publish(id, body));
   }
 
-  record Review(@NotNull Boolean approved) {}
+  record Review(@NotNull Boolean approved, @Size(max = 240) String reason) {}
 
+  @org.springframework.transaction.annotation.Transactional
   @PutMapping("/productssyy/{id}/audit")
   @Operation(summary = "管理员审核，通过上架或驳回下架")
   public Api<Void> audit(@PathVariable long id, @Valid @RequestBody Review body) {
     Identity.checkAdmin();
     require(db.audit(id, body.approved() ? "ON_SALE" : "OFFLINE") == 1, 409, "商品不在待审状态");
+    String reason = body.reason() == null ? "" : body.reason().strip();
+    desk.log(
+      Identity.id(),
+      body.approved() ? "APPROVE" : "REJECT",
+      id,
+      !body.approved() && reason.isEmpty() ? "请补全商品信息后重新提交" : reason
+    );
     return ok(null);
   }
 
@@ -129,11 +139,13 @@ class ProductController {
     return ok(db.categories());
   }
 
+  @org.springframework.transaction.annotation.Transactional
   @PostMapping("/categoriessyy")
   @Operation(summary = "管理员新增分类")
   public Api<Void> category(@Valid @RequestBody Category body) {
     Identity.checkAdmin();
     db.category(body.name().strip());
+    desk.log(Identity.id(), "CATEGORY", db.latest(), body.name().strip());
     return ok(null);
   }
 }

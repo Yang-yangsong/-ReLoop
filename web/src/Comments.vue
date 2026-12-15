@@ -3,6 +3,7 @@ import { ref, onMounted, computed, nextTick } from "vue";
 import { api, P, session } from "./api";
 import { people, openProfile, openChat, stamp, type Entry } from "./social";
 import Portrait from "./Portrait.vue";
+import ReportButton from "./ReportButton.vue";
 import LoadMark from "./LoadMark.vue";
 import { Send, MessageCircle } from "lucide-vue-next";
 const props = defineProps<{ id: number; seller: number; visible: boolean }>();
@@ -63,7 +64,13 @@ function remove(id: number) {
       </button>
     </div>
     <template v-if="visible">
-      <div class="seller"><b>商品留言</b><LoadMark v-if="busy" compact label="加载留言" /></div>
+      <div class="seller">
+        <b>商品留言</b><ReportButton v-if="user && user.id !== seller" kind="PRODUCT" :id="id" /><LoadMark
+          v-if="busy"
+          compact
+          label="加载留言"
+        />
+      </div>
       <form v-if="user" @submit.prevent="send">
         <input
           v-model="text"

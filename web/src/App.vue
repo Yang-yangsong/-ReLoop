@@ -83,8 +83,7 @@ const {
   init,
 } = useMarket();
 const initialized = ref(false);
-type Panel =
-  "login" | "register" | "sell" | "detail" | "account" | "orders" | "favorites" | "admin" | "buy" | "done";
+type Panel = "login" | "register" | "sell" | "detail" | "account" | "orders" | "favorites" | "buy" | "done";
 const panel = ref<Panel | null>(null);
 const titles = {
   login: "欢迎回来",
@@ -94,7 +93,7 @@ const titles = {
   account: "个人中心",
   orders: "交易记录",
   favorites: "我的收藏",
-  admin: "市集管理",
+
   buy: "确认预订",
   done: "预订成功",
 };
@@ -103,8 +102,11 @@ const selected = ref<Item | null>(null),
   own = ref<Item[]>([]),
   favorites = ref<Item[]>([]),
   trades = ref<Trade[]>([]);
-const adminUsers = ref<User[]>([]),
-  pending = ref<Item[]>([]);
+const reviewNotes = ref<Record<number, string>>({});
+function openDesk() {
+  close();
+  location.hash = "admin";
+}
 const user = computed(() => session.value?.user);
 const isAdmin = computed(() => user.value?.role === "ADMIN");
 const favoriteKey = computed(() => "reloop-hearts-" + (user.value?.id || "visitor"));
@@ -239,7 +241,7 @@ async function open(name: Panel) {
     await show("buy");
     return;
   }
-  if (["orders", "account", "admin"].includes(name) && !ensure(name)) return;
+  if (["orders", "account"].includes(name) && !ensure(name)) return;
   await show(name);
   if (name === "orders") {
     trades.value = [];
@@ -248,17 +250,16 @@ async function open(name: Panel) {
   if (name === "account") {
     nickname.value = user.value!.nickname;
     own.value = [];
+    reviewNotes.value = {};
     own.value = await api<Item[]>(P + "?mine=true&size=60");
+    const notes = await api<{ target: number; detail: string }[]>(P + "/reviews/mine");
+    reviewNotes.value = Object.fromEntries(notes.map((n) => [n.target, n.detail]));
   }
   if (name === "favorites") {
     favorites.value = [];
     favorites.value = (
       await Promise.all(hearts.value.map((id) => api<Item>(P + "/" + id).catch(() => null)))
     ).filter((v): v is Item => !!v);
-  }
-  if (name === "admin") {
-    pending.value = await api<Item[]>(P + "?status=PENDING&size=60");
-    adminUsers.value = await api<User[]>(U);
   }
 }
 function go(name: Panel) {
@@ -276,7 +277,7 @@ function auth(body: { username: string; password: string }) {
       await nextTick();
       openProfile(login.user.id);
     } else if (next) await open(next);
-    else if (isAdmin.value) await open("admin");
+    else if (isAdmin.value) openDesk();
   });
 }
 function logout() {
@@ -624,7 +625,7 @@ onMounted(async () => {
         <div class="row links">
           <button @click="orders"><Package :size="16" /> 订单</button
           ><button @click="go('favorites')">收藏</button
-          ><button v-if="isAdmin" @click="go('admin')">市集管理</button
+          ><button v-if="isAdmin" @click="openDesk">市集管理</button
           ><button @click="logout"><LogOut :size="16" /> 退出</button>
         </div>
         <div class="row">
@@ -638,6 +639,9 @@ onMounted(async () => {
               >{{ p.name }}<small>{{ price(p.price) }} · {{ labels[p.status] }}</small></span
             >
           </button>
+          <p class="error" v-if="p.status === 'OFFLINE' && reviewNotes[p.id]">
+            审核意见 · {{ reviewNotes[p.id] }}
+          </p>
           <div class="actions" v-if="!['SOLD', 'LOCKED'].includes(p.status)">
             <button @click="sell(p)">编辑</button>
             <button
@@ -697,40 +701,7 @@ onMounted(async () => {
           </button>
         </div>
       </template>
-      <template v-if="panel === 'admin' && isAdmin">
-        <h4>待审核商品（{{ pending.length }}）</h4>
-        <div class="line" v-for="p in pending" :key="p.id">
-          <button class="entry" @click="detail(p, pending)">
-            <img :src="photo(p.image)" alt="" /><span
-              >{{ p.name }} · {{ price(p.price) }}<small>{{ p.location }} · {{ p.quality }}</small></span
-            >
-          </button>
-          <p>{{ p.description }}</p>
-          <div class="actions">
-            <button
-              v-for="approved in [false, true]"
-              :key="String(approved)"
-              :class="approved ? 'dark' : 'light'"
-              :disabled="working"
-              @click="mutate(P + '/' + p.id + '/audit', { approved }, 'admin', '审核完成')"
-            >
-              {{ approved ? "通过上架" : "驳回" }}
-            </button>
-          </div>
-        </div>
-        <h4>用户管理</h4>
-        <div class="line row" v-for="u in adminUsers" :key="u.id">
-          <span
-            >{{ u.nickname }}<small>@{{ u.username }}</small></span
-          ><button
-            v-if="u.role !== 'ADMIN'"
-            class="light mini"
-            @click="mutate(U + '/' + u.id + '/status', { enabled: !u.enabled }, 'admin', '已更新')"
-          >
-            {{ u.enabled ? "停用" : "启用" }}
-          </button>
-        </div>
-      </template>
+
       <p class="error" role="alert" v-if="error">{{ error }}</p>
       <div v-if="note" class="toast" role="status">{{ note }}</div>
     </div>
