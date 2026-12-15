@@ -269,8 +269,7 @@ html.night {
 }
 .night .light,
 .night .sheet .linked,
-.night .dialogTitle button,
-.night .skeleton {
+.night .dialogTitle button {
   background: var(--field);
   color: var(--ink);
 }

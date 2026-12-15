@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { ArrowRight, Eye, EyeOff, X, Aperture } from "lucide-vue-next";
 import { turntable } from "./turntable";
@@ -119,7 +120,9 @@ function switchMode() {
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="admit" :disabled="working">
-        {{ working ? "正在处理…" : register ? "注册并登录" : "登录" }}<ArrowRight :size="22" />
+        {{ working ? "正在处理…" : register ? "注册并登录" : "登录" }}
+        <LoadMark v-if="working" compact label="正在验证账号" class="login-wait" />
+        <ArrowRight v-else :size="22" />
       </button>
       <button
         class="switch"
@@ -352,6 +355,10 @@ input::placeholder {
   background: #192620;
   border-radius: 5px;
   font-weight: 700;
+}
+.admit .login-wait {
+  --stock: #192620;
+  color: white;
 }
 .admit svg {
   transition: transform 0.24s;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { ref, nextTick, onMounted } from "vue";
 import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from "lucide-vue-next";
 
@@ -11,10 +12,12 @@ const viewport = ref<HTMLElement>();
 const index = ref(props.inside ? 1 : 0);
 const enlarged = ref(false);
 const failed = ref(false);
+const loading = ref(true);
 onMounted(() => sheet.value?.showModal());
 function show(i: number) {
   if (i < 0 || i >= pages.length) return;
   enlarged.value = false;
+  if (i !== index.value || failed.value) loading.value = true;
   failed.value = false;
   index.value = i;
   viewport.value?.scrollTo(0, 0);
@@ -53,14 +56,14 @@ async function zoom(e?: MouseEvent) {
     >
       <div class="reader-bar">
         <span>03 <i>/</i> SPRING BOOT</span>
-        <button @click="zoom()" :disabled="failed">
+        <button @click="zoom()" :disabled="failed || loading">
           <component :is="enlarged ? ZoomOut : ZoomIn" :size="17" />{{ enlarged ? "还原" : "放大" }}
         </button>
         <button aria-label="关闭教材预览" @click="sheet?.close()"><X :size="21" /></button>
       </div>
       <div ref="viewport" class="reading" :class="{ enlarged }">
         <p v-if="failed" style="color: var(--ink); background: var(--paper)">
-          本页加载失败。<button @click="failed = false">重新加载</button>
+          本页加载失败。<button @click="show(index)">重新加载</button>
         </p>
         <button v-else :aria-label="enlarged ? '还原书页' : '放大书页'" @click="zoom">
           <img
@@ -68,10 +71,13 @@ async function zoom(e?: MouseEvent) {
             :src="base + 'textbook/' + (index ? 'contents-' + index : 'cover') + '.webp'"
             :alt="'SpringBoot 微服务设计及工程实践 · ' + pages[index]"
             draggable="false"
+            :style="{ visibility: loading ? 'hidden' : 'visible' }"
+            @load="loading = false"
             @error="failed = true"
           />
         </button>
       </div>
+      <LoadMark v-if="loading && !failed" class="floating" label="正在加载高清书页" />
       <div class="credits" v-if="index === 0">
         <div><b>主编</b>范会联　盛明慧　向　飞</div>
         <div><b>副主编</b>孙香花　梁艳瑞　仲元昌</div>

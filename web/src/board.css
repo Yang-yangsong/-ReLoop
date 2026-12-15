@@ -200,7 +200,8 @@
     margin-top: 20px;
   }
   .thread-toolbar button {
-    padding: 0 12px;
+    white-space: nowrap;
+    padding: 0 clamp(6px, 2.3vw, 12px);
     font-size: 13px;
   }
   .thread-toolbar > div {

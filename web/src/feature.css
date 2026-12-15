@@ -1009,7 +1009,12 @@
 .exit-reel-leave-to {
   clip-path: inset(0 0 100% 0);
 }
-.frame:has(.opening) .instrument {
+.studio .model-wait {
+  position: absolute;
+  bottom: 4%;
+  right: 4%;
+}
+.frame:has(.opening:not(.exit-reel-leave-active)) .instrument {
   visibility: hidden;
 }
 @media (max-width: 720px) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { ref, computed, watch } from "vue";
 import { ArrowLeft, ArrowRight, Heart, MapPin, Scan, ZoomIn, ZoomOut, X, Aperture } from "lucide-vue-next";
 import { type Item, price, labels, photo, colors, objects } from "./api";
@@ -20,11 +21,13 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const zoom = ref(false),
   x = ref(50),
   y = ref(50),
+  loading = ref(true),
   failed = ref(false);
 watch(
   () => props.item.id,
   () => {
     zoom.value = false;
+    loading.value = true;
     failed.value = false;
   },
 );
@@ -112,9 +115,12 @@ function key(e: KeyboardEvent) {
           :alt="item.name"
           :style="{ transformOrigin: zoom ? x + '% ' + y + '%' : 'center' }"
           draggable="false"
+          :class="{ pending: loading }"
+          @load="loading = false"
           @error="failed = true"
         />
       </button>
+      <LoadMark v-if="loading && !failed" class="floating" label="正在加载商品图片" />
       <div class="controls">
         <div v-if="!confirm && list.length > 1 && ordinal >= 0" class="paging">
           <button aria-label="上一件商品" @click="step(-1)"><ArrowLeft :size="18" /></button>
@@ -165,15 +171,11 @@ function key(e: KeyboardEvent) {
           管理我的发布 <ArrowRight :size="20" />
         </button>
         <button v-else class="primary" :disabled="item.status !== 'ON_SALE' || working" @click="emit('buy')">
-          {{
-            working
-              ? "正在处理…"
-              : item.status !== "ON_SALE"
-                ? labels[item.status]
-                : confirm
-                  ? "确认预订"
-                  : "我想要"
-          }}<ArrowRight :size="20" />
+          <LoadMark v-if="working" label="正在处理预订" compact class="order-wait">正在处理…</LoadMark>
+          <template v-else>
+            {{ item.status !== "ON_SALE" ? labels[item.status] : confirm ? "确认预订" : "我想要" }}
+            <ArrowRight :size="20" />
+          </template>
         </button>
       </div>
     </div>
@@ -261,6 +263,9 @@ function key(e: KeyboardEvent) {
 }
 .object:active:not(:disabled) {
   transform: none;
+}
+.object img.pending {
+  visibility: hidden;
 }
 .object img {
   width: 100%;
@@ -420,6 +425,12 @@ h4 {
   color: white;
   background: #d94112;
   white-space: nowrap;
+}
+.primary .order-wait {
+  --stock: #d94112;
+  --accent: #ffdb84;
+  color: white;
+  margin: auto;
 }
 .primary:hover {
   background: #bf350e;

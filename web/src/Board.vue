@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { ref, watch, computed, onMounted, nextTick } from "vue";
 import { ArrowUpRight, Heart, MessageCircle, PenLine, X, Trash2, Link2, RefreshCw } from "lucide-vue-next";
 import { api, P, session, type Item, photo, price } from "./api";
@@ -30,6 +31,7 @@ const body = ref(""),
 const mode = ref<"view" | "write">("view"),
   confirmId = ref(""),
   linked = ref<Item>();
+const fetching = ref(false);
 let version = 0;
 watch(user, () => feed());
 onMounted(() => feed());
@@ -37,6 +39,7 @@ const canRemove = (p: Reply) => p.authorId === user.value?.id || user.value?.rol
 const date = (s: string) => s.slice(5, 16).replace("T", " ");
 async function feed(append = false) {
   const seq = ++version;
+  fetching.value = true;
   const params = new URLSearchParams();
   if (topic.value !== "全部") params.set("topic", topic.value);
   if (append && posts.value.length) params.set("before", String(posts.value.at(-1)!.id));
@@ -48,6 +51,8 @@ async function feed(append = false) {
     more.value = list.length === 12;
   } catch (e) {
     if (seq === version) error.value = (e as Error).message;
+  } finally {
+    if (seq === version) fetching.value = false;
   }
 }
 async function act(fn: () => Promise<void>) {
@@ -178,7 +183,12 @@ function remove(r?: Reply) {
           {{ t }}
         </button>
       </div>
-      <button @click="feed()" aria-label="刷新论坛"><RefreshCw :size="17" /></button>
+      <button @click="feed()" aria-label="刷新论坛" :disabled="fetching">
+        <LoadMark v-if="fetching && posts.length" compact label="正在刷新讨论"
+          ><RefreshCw :size="17"
+        /></LoadMark>
+        <RefreshCw v-else :size="17" />
+      </button>
     </div>
     <div class="thread" v-for="(p, i) in posts" :key="p.id">
       <button @click="openPost(p)" class="title">
@@ -194,13 +204,15 @@ function remove(r?: Reply) {
       <button @click="openPost(p)"><MessageCircle :size="17" />{{ p.replies }}</button>
       <button class="read" aria-label="查看讨论" @click="openPost(p)"><ArrowUpRight /></button>
     </div>
-    <button class="light load" v-if="more" @click="feed(true)">更多讨论</button>
-    <p v-if="!posts.length && !error" class="no-thread">暂时没有帖子，来开个话题吧。</p>
+    <button class="light load" v-if="more" :disabled="fetching" @click="feed(true)">更多讨论</button>
+    <div v-if="fetching && !posts.length" class="empty"><LoadMark label="正在加载讨论" /></div>
+    <p v-else-if="!posts.length && !error" class="no-thread">暂时没有帖子，来开个话题吧。</p>
     <p class="error" v-if="error && !dialog?.open">{{ error }}</p>
     <dialog ref="dialog" @click.self="close" @cancel.prevent="close">
       <div class="sheet">
         <div class="dialogTitle">
           <h3>{{ mode === "write" ? "发个帖子" : "校园讨论" }}</h3>
+          <LoadMark v-if="sending" compact label="正在处理讨论" />
           <button @click="close" aria-label="关闭讨论"><X /></button>
         </div>
         <form v-if="mode === 'write'" @submit.prevent="create" class="stack">
@@ -263,7 +275,7 @@ function remove(r?: Reply) {
             </div>
             <p>{{ r.content }}</p>
           </div>
-          <button v-if="current.replies > replies.length" @click="act(() => comments(true))">更多回复</button>
+          <button v-if="!sending && current.replies > replies.length" @click="act(() => comments(true))">更多回复</button>
           <form class="row" @submit.prevent="reply" v-if="user">
             <input placeholder="写下回复" maxlength="500" required v-model="body" /><button
               class="dark"

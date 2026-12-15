@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { night, toggleNight } from "./theme";
 import PullCord from "./PullCord.vue";
 import { exhibits } from "./exhibits";
@@ -25,7 +26,7 @@ import {
   RotateCcw,
 } from "lucide-vue-next";
 import { type Item, photo, price } from "./api";
-const props = defineProps<{ items: Item[] }>();
+const props = defineProps<{ items: Item[]; initialized: boolean }>();
 const emit = defineEmits<{ detail: [Item]; browse: [] }>();
 const slides = computed(() =>
   Object.keys(exhibits)
@@ -92,11 +93,25 @@ let timer: number,
   downAt = 0;
 const renderer = ref("loading");
 const openingVisible = ref(false);
+const shortIntro = ref(false);
 const introKey = "take-two-sequence-3";
 function playIntro() {
   if (openingVisible.value) return;
+  shortIntro.value = false;
   openingVisible.value = true;
   sessionStorage.setItem(introKey, "seen");
+}
+function changeScene() {
+  if (location.hash === "#take-two" && motion.value) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!openingVisible.value) {
+      shortIntro.value = true;
+      openingVisible.value = true;
+    }
+  } else {
+    if (openingVisible.value) endIntro();
+    showFromHash();
+  }
 }
 function endIntro() {
   openingVisible.value = false;
@@ -345,7 +360,11 @@ watch(motion, async (on) => {
   }
 });
 onMounted(() => {
-  if (motion.value && !sessionStorage.getItem(introKey) && !window.scrollY && !location.hash) playIntro();
+  if (motion.value && !window.scrollY && (!location.hash || location.hash === "#take-two")) {
+    shortIntro.value = location.hash === "#take-two" || !!sessionStorage.getItem(introKey);
+    openingVisible.value = true;
+    sessionStorage.setItem(introKey, "seen");
+  }
   observer = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     if (visible && !studio) load();
@@ -357,7 +376,7 @@ onMounted(() => {
   if (frameRef.value) observer.observe(frameRef.value);
   window.addEventListener("scroll", scroll, { passive: true });
   window.addEventListener("resize", scroll);
-  window.addEventListener("hashchange", showFromHash);
+  window.addEventListener("hashchange", changeScene);
   if (slides.value.length) {
     stopInitial();
     showFromHash();
@@ -372,7 +391,7 @@ onBeforeUnmount(() => {
   studio?.dispose();
   window.removeEventListener("scroll", scroll);
   window.removeEventListener("resize", scroll);
-  window.removeEventListener("hashchange", showFromHash);
+  window.removeEventListener("hashchange", changeScene);
 });
 </script>
 <template>
@@ -391,7 +410,14 @@ onBeforeUnmount(() => {
         @pointerleave="end"
         :aria-label="issue[0]"
       >
-        <Transition name="exit-reel"><Opening v-if="openingVisible" @end="endIntro" /></Transition>
+        <Transition name="exit-reel">
+          <Opening
+            v-if="openingVisible"
+            :short="shortIntro"
+            :ready="initialized && (live || renderer === 'failed')"
+            @end="endIntro"
+          />
+        </Transition>
         <div class="view-corners" aria-hidden="true"><i /><i /><i /><i /></div>
         <div class="intro">
           <div class="kicker"><span /> 校园二手市集 <em /> {{ issue[0] }}</div>
@@ -447,6 +473,13 @@ onBeforeUnmount(() => {
             />
             <PullCord v-if="isLamp && live" />
           </div>
+          <LoadMark
+            v-if="!openingVisible && renderer === 'loading'"
+            :key="object"
+            class="model-wait"
+            compact
+            label="正在加载模型"
+          />
           <div class="model-tools" v-if="live">
             <button @click="rotate(1.4)" aria-label="旋转模型"><Rotate3d :size="17" />拖动旋转</button>
             <button @click="reset" aria-label="复位"><RotateCcw :size="15" /></button>

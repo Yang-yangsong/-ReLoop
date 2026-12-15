@@ -1,5 +1,5 @@
 // 转场片头：每一幕在同一画布坐标系里排版，场景交接时保留前后两层。
-export const duration = 10.4;
+export const finaleAt = 8.22;
 const bg = "#f4f3eb",
   K = "#101112",
   B = "#103eea",
@@ -168,16 +168,6 @@ export function graphic(el: HTMLCanvasElement) {
       rule(d - 22, -18, d, 0, 5);
       rule(d - 22, 18, d, 0, 5);
     });
-  }
-  function trace(x: number, y: number, rx: number, ry: number, r: number, t: number, col: string) {
-    c.save();
-    c.lineCap = "round";
-    c.beginPath();
-    c.ellipse(x, y, rx, ry, r, -2.3, -2.3 + clamp(t) * pi * 2);
-    c.lineWidth = 21;
-    c.strokeStyle = col;
-    c.stroke();
-    c.restore();
   }
   // A roll of film wearing a single camera lens. The perforations are also its feet.
   function spool(x: number, y: number, t: number, size: number, variant = 0) {
@@ -369,25 +359,6 @@ export function graphic(el: HTMLCanvasElement) {
       flare(1057, 107, 47, t * 2, G);
       arrow(86, 470, 149, -0.4);
       c.restore();
-    } else {
-      c.save();
-      c.globalAlpha = 0.19;
-      cutout(0, 338, 287, 1050, 0.05 - 0.18 * t);
-      c.restore();
-      grid(329, 282, 312, 216);
-      fragment(5, 1019, 73, 92, 174, 1.2 * t);
-      trace(650, 318, 440, 142, 0.129, t * 1.02, B);
-      spell("TAKE", 86, 392, 530, 212, t, K);
-      spell("TWO", 647, 392, 479, 218, t - 0.16, R);
-      spool(814, 136, t, 1.02);
-      flare(178, 467, 42, t * 3, Y);
-      text("下一幕，由你接手。", 553, 531, 43);
-      arrow(975, 420, 115, 0.8);
-      const f = smooth((t - 1.57) / 0.58);
-      if (f > 0) {
-        dot(605, 300, f * 850, R);
-        cutout(0, 600, 301, f * 1260, 1.14 * (1 - f));
-      }
     }
   }
   return (time: number) => {
@@ -403,18 +374,18 @@ export function graphic(el: HTMLCanvasElement) {
     const top = 300 - h / (2 * s),
       bottom = 600 - top,
       phone = top < -180;
-    const timeline = [0, 1.84, 3.39, 4.98, 6.74, 8.22, duration + 0.1];
+    const timeline = [0, 1.84, 3.39, 4.98, 6.74, Infinity];
     const k = timeline.findIndex((stamp) => stamp > time) - 1;
     if (k < 0) return;
     const t = time - timeline[k],
       u = smooth(t / 0.34),
-      vertical = k === 3 || k === 5;
+      vertical = k === 3;
     if (phone) {
       const high = (-top - 150) * 0.81;
       fragment(5, 0, top + 154, 1200, high, t * 0.61 + k);
       fragment(k % 2 ? 0 : 1, 0, bottom - 112 - high, 1200, high, t * 0.68);
       text(
-        ["图书馆", "寻找", "循环", "接力", "回放", "转场"][k],
+        ["图书馆", "寻找", "循环", "接力", "回放"][k],
         59,
         top + 92 + high * 0.79,
         Math.min(200, high * 0.79),

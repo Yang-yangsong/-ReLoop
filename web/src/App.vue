@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadMark from "./LoadMark.vue";
 import { ref, computed, watch, onMounted, nextTick } from "vue";
 import {
   Sun,
@@ -71,6 +72,7 @@ const {
   load,
   init,
 } = useMarket();
+const initialized = ref(false);
 type Panel =
   "login" | "register" | "sell" | "detail" | "account" | "orders" | "favorites" | "admin" | "buy" | "done";
 const panel = ref<Panel | null>(null);
@@ -327,6 +329,7 @@ const filtered = computed(() =>
 onMounted(async () => {
   const section = location.hash.slice(1);
   await init();
+  initialized.value = true;
   if (["market", "forum"].includes(section) && location.hash === "#" + section) {
     // 商品列表替换占位卡片后，论坛在页面中的位置会变化。
     await nextTick();
@@ -370,7 +373,7 @@ onMounted(async () => {
     </div>
   </header>
   <main class="wrap">
-    <Feature :items="featured" @browse="browse" @detail="detail" />
+    <Feature :items="featured" :initialized="initialized" @browse="browse" @detail="detail" />
     <Room :items="featured" @detail="detail" />
     <section id="market">
       <div class="sectionTitle">
@@ -402,8 +405,8 @@ onMounted(async () => {
       <div v-if="failure" class="empty">
         {{ failure }}<button class="light" @click="init"><RefreshCw :size="16" />重新加载</button>
       </div>
-      <div v-else-if="busy && !items.length" class="grid">
-        <div v-for="n in 4" :key="n" class="skeleton"></div>
+      <div v-else-if="busy && !items.length" class="empty">
+        <LoadMark label="正在加载商品" />
       </div>
       <div v-else-if="!items.length" class="empty">
         没有找到合适的闲置<button class="light" @click="reset">浏览全部</button>
@@ -441,7 +444,8 @@ onMounted(async () => {
         <p v-if="appendError" role="alert">{{ appendError }}</p>
         <span role="status">已显示 {{ items.length }} 件{{ more ? "" : " · 已全部显示" }}</span>
         <button v-if="more" class="light" :disabled="busy" @click="load(true)">
-          {{ busy ? "加载中…" : appendError ? "重新加载" : "显示更多" }}<Plus :size="16" />
+          <LoadMark v-if="busy" compact label="正在加载更多商品">加载中…</LoadMark>
+          <template v-else>{{ appendError ? "重新加载" : "显示更多" }}<Plus :size="16" /></template>
         </button>
         <button
           v-if="expanded"
@@ -509,6 +513,7 @@ onMounted(async () => {
     <div v-else-if="panel" class="sheet">
       <div class="dialogTitle">
         <h3>{{ panel === "sell" && editing ? "编辑闲置" : titles[panel] }}</h3>
+        <LoadMark v-if="working" compact :label="titles[panel] + '处理中'" />
         <button @click="close" aria-label="关闭"><X /></button>
       </div>
       <template v-if="panel === 'done'"
@@ -702,7 +707,6 @@ onMounted(async () => {
           </button>
         </div>
       </template>
-      <p v-if="working" role="status">正在处理…</p>
       <p class="error" role="alert" v-if="error">{{ error }}</p>
       <div v-if="note" class="toast" role="status">{{ note }}</div>
     </div>
