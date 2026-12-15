@@ -81,7 +81,13 @@
 
 ## 仅本机预览
 
-Windows 预览使用本机数据库与 `.runtime/secrets.json`。按 [单机版说明](deploy/README.md) 构建后，在仓库根目录用 PowerShell 7.4 或更高版本执行 `pwsh -File scripts/private-preview.ps1`。打开 [本机转场](http://127.0.0.1:5173/reloop/)。前端和三个业务端口仅绑定回环地址，无需云服务器或 Nacos。此模式读取已构建文件，修改源码后需要重新构建。使用 `pwsh -File scripts/private-preview.ps1 -Stop` 停止预览，再启动完整开发版。
+预览使用本机 MySQL、`.runtime/secrets.json` 和已构建的文件，不依赖云服务器、IDE 或 Nacos。前端和三个业务端口只绑定回环地址。
+
+在 Windows 上按 [单机版说明](deploy/README.md) 构建后，从仓库根目录执行一次 `powershell.exe -NoProfile -File scripts/install-shortcuts.ps1`。移动项目目录后需重新创建快捷方式。
+
+- 双击桌面「打开转场」启动服务，页面和接口就绪后会自动打开[本机转场](http://127.0.0.1:5173/reloop/)。服务已就绪时直接打开浏览器。电脑重启后也可使用。
+- 双击「关闭转场」停止本机预览，保留 MySQL 和数据。只关浏览器不会停止服务。切换完整开发版前请先关停预览。
+- 也可用 Windows PowerShell 5.1 或 PowerShell 7 执行 `./scripts/private-preview.ps1`，加 `-Stop` 停止。修改源码后需要重新构建。
 
 ## 小内存服务器部署
 
