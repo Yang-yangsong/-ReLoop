@@ -26,7 +26,7 @@ class ImageController {
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @Operation(summary = "上传商品照片，解码后缩放到最长边 1600 像素并移除元数据")
-  public Api<String> upload(@RequestParam MultipartFile file) throws IOException {
+  public synchronized Api<String> upload(@RequestParam MultipartFile file) throws IOException {
     service.checkSeller();
     try (var stream = ImageIO.createImageInputStream(file.getInputStream())) {
       var readers = ImageIO.getImageReaders(stream);
@@ -45,9 +45,12 @@ class ImageController {
           Math.max(1, (int) (h * scale)),
           BufferedImage.TYPE_INT_RGB
         );
+        var params = reader.getDefaultReadParam();
+        int sample = Math.max(1, Math.max(w, h) / 1600);
+        params.setSourceSubsampling(sample, sample, 0, 0);
         var g = image.createGraphics();
         try {
-          g.drawImage(reader.read(0), 0, 0, image.getWidth(), image.getHeight(), java.awt.Color.WHITE, null);
+          g.drawImage(reader.read(0, params), 0, 0, image.getWidth(), image.getHeight(), java.awt.Color.WHITE, null);
         } finally {
           g.dispose();
         }

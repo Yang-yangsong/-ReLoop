@@ -1,0 +1,30 @@
+[Unit]
+Description=ReLoop compact services
+After=network.target reloop-db.service
+Wants=reloop-db.service
+StartLimitBurst=4
+StartLimitIntervalSec=300
+
+[Service]
+User=reloop
+Group=reloop
+StateDirectory=reloop
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/reloop
+EnvironmentFile=/etc/reloop/app.env
+ExecStart=/usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xms32m -Xmx144m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=40m -XX:MaxDirectMemorySize=16m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai -Djava.awt.headless=true -jar /opt/reloop/current/app.jar
+Restart=on-failure
+RestartSec=12
+MemoryHigh=285M
+MemoryMax=355M
+MemorySwapMax=160M
+CPUQuota=100%
+OOMScoreAdjust=500
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -15,7 +15,7 @@ export async function turntable(canvas: HTMLCanvasElement, kind: string) {
     let image = cache.get(id);
     if (!image) {
       const img = new Image();
-      img.src = "/turn/" + id + ".webp";
+      img.src = import.meta.env.BASE_URL + "turn/" + id + ".webp";
       image = img.decode().then(() => img);
       cache.set(id, image);
       if (cache.size > 5) cache.delete(cache.keys().next().value!);

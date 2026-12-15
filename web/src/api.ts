@@ -46,7 +46,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown, key?:
   if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(import.meta.env.BASE_URL + path.slice(1), {
       method,
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),
@@ -90,7 +90,7 @@ export const colors: Record<string, string> = {
 };
 export const objects = Object.keys(colors);
 export const photo = (key: string) =>
-  objects.includes(key) ? "/objects/" + key + ".webp" : P + "/images/" + key;
+  import.meta.env.BASE_URL + (objects.includes(key) ? "objects/" + key + ".webp" : P.slice(1) + "/images/" + key);
 export const price = (n: number) =>
   n == null ? "—" : "¥" + Number(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 export const labels: Record<string, string> = {

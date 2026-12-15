@@ -50,7 +50,7 @@ export function createRoom(canvas, art) {
       end = new T.Vector3(...b),
       v = end.clone().sub(start),
       pos = start.addScaledVector(v, 0.5);
-    const m = disk(p, c, pos.x, pos.y, pos.z, r, v.length);
+    const m = disk(p, c, pos.x, pos.y, pos.z, r, v.length());
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize());
     return m;
   }

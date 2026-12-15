@@ -18,7 +18,7 @@ export function graphic(el: HTMLCanvasElement) {
   const c = el.getContext("2d")!;
   const imgs = ["camera", "lens", "film", "vinyl", "phones", "room"].map((key) => {
     const image = new Image();
-    image.src = key === "room" ? "/room-night.webp" : "/objects/" + key + ".webp";
+    image.src = import.meta.env.BASE_URL + (key === "room" ? "room-night.webp" : "objects/" + key + ".webp");
     return image;
   });
   const plates = imgs.map((image, k) => {

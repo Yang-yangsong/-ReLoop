@@ -2,6 +2,7 @@
 import { ref, nextTick, onMounted } from "vue";
 import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from "lucide-vue-next";
 
+const base = import.meta.env.BASE_URL;
 const props = defineProps<{ inside: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const pages = ["封面", "目录一", "目录二", "目录三"];
@@ -64,7 +65,7 @@ async function zoom(e?: MouseEvent) {
         <button v-else :aria-label="enlarged ? '还原书页' : '放大书页'" @click="zoom">
           <img
             :key="index"
-            :src="'/textbook/' + (index ? 'contents-' + index : 'cover') + '.webp'"
+            :src="base + 'textbook/' + (index ? 'contents-' + index : 'cover') + '.webp'"
             :alt="'SpringBoot 微服务设计及工程实践 · ' + pages[index]"
             draggable="false"
             @error="failed = true"

@@ -79,6 +79,6 @@
 
 仓库已包含 WebP 资源。修改模型后，保持本机前端运行，在 `web` 目录依次执行 `node scripts/render.mjs`、`node scripts/frames.mjs` 和 `node scripts/room.mjs`，分别生成商品图、交互帧和桌面场景备用图。仅更新耳机时可用 `node scripts/render.mjs phones` 和 `node scripts/frames.mjs phones phones-open phones-split`。更新教材时依次执行 `node scripts/render.mjs books`、`node scripts/frames.mjs books books-open books-split` 和 `node scripts/room.mjs`。
 
-## 部署边界
+## 小内存服务器部署
 
-当前为本机开发版。公开部署前要替换演示配置，隔离 Swagger 与 Nacos 管理面，配置 HTTPS、上传限额和持久化存储，验证 2 核 2 GB 主机实际可用内存。无需将本地数据库、凭据、图片或测试日志提交至仓库。
+默认构建保留 Spring Cloud Gateway、Nacos、OpenFeign 和独立服务进程，用于课程实训。可选的 `compact` 构建将三个业务服务放在同一 JVM 内，保留独立的 Spring 上下文、HTTP 端口、连接池和 MySQL 库。单机版通过回环地址调用 OpenFeign，由 Nginx 在 HTTPS 站点的 `/reloop/` 下提供静态资源并代理业务路由。详见 [部署和回退说明](deploy/README.md)。

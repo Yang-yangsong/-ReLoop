@@ -5,6 +5,7 @@ import { price, photo, type Item } from "./api";
 import { night, toggleNight } from "./theme";
 import PullCord from "./PullCord.vue";
 import { motion } from "./motion";
+const assetBase = import.meta.env.BASE_URL;
 const props = defineProps<{ items: Item[] }>();
 defineEmits<{ detail: [Item] }>();
 const live = ref(false),
@@ -161,7 +162,7 @@ onBeforeUnmount(() => {
       >
         <img
           v-if="!live"
-          :src="night ? '/room-night.webp' : '/room-day.webp'"
+          :src="assetBase + (night ? 'room-night.webp' : 'room-day.webp')"
           alt="窗边的台灯、唱片和书本"
           loading="lazy"
         />

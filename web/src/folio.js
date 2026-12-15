@@ -7,7 +7,7 @@ export async function bookArt(interactive = true) {
   const entries = await Promise.all(
     keys.map(async (key) => {
       const image = new Image();
-      image.src = "/textbook/" + key + ".webp";
+      image.src = import.meta.env.BASE_URL + "textbook/" + key + ".webp";
       await image.decode();
       return [key, image];
     }),

@@ -1,0 +1,28 @@
+[Unit]
+Description=ReLoop local MySQL
+After=local-fs.target
+StartLimitBurst=3
+StartLimitIntervalSec=300
+
+[Service]
+User=reloop-db
+Group=reloop-db
+StateDirectory=reloop-db
+StateDirectoryMode=0700
+RuntimeDirectory=reloop-db
+RuntimeDirectoryMode=0700
+ExecStart=/usr/sbin/mysqld --defaults-file=/etc/reloop/mysql.cnf
+Restart=on-failure
+RestartSec=10
+MemoryHigh=140M
+MemoryMax=190M
+MemorySwapMax=96M
+CPUQuota=80%
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableScheduling
 @EnableFeignClients
-@SpringBootApplication(scanBasePackages = "com.reloop.syy")
+@SpringBootApplication(scanBasePackages = { "com.reloop.syy.core", "com.reloop.syy.order" })
 public class OrderApplication {
 
   public static void main(String[] args) {
