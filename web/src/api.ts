@@ -39,6 +39,32 @@ export function setLogin(data: Login | null) {
   if (data) sessionStorage.setItem("reloop", JSON.stringify(data));
   else sessionStorage.removeItem("reloop");
 }
+// 在设备上重编码，去掉照片的 EXIF 位置信息并限制上传体积。
+async function prepareImage(form: FormData) {
+  const file = form.get("file");
+  if (!(file instanceof File)) return;
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.88, 0.74, 0.56]) {
+      const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (jpeg && jpeg.size <= 1500000) {
+        form.set("file", jpeg, "photo.jpg");
+        return;
+      }
+    }
+    throw Error("图片过大，请换一张照片");
+  } finally {
+    image.close();
+  }
+}
 export async function api<T>(
   path: string,
   method = "GET",
@@ -51,6 +77,7 @@ export async function api<T>(
   if (session.value) headers.Authorization = "Bearer " + session.value.token;
   if (key) headers["Idempotency-Key"] = key;
   if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
+  if (body instanceof FormData) await prepareImage(body);
   let response: Response;
   try {
     response = await fetch(import.meta.env.BASE_URL + path.slice(1), {

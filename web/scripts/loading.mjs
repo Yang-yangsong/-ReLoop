@@ -54,9 +54,9 @@ try {
     );
     await hold(
       "**/api/productssyy/page?*",
-      () => at(".market-tail button").first().click(),
-      ".market-tail",
-      "more",
+      () => at('.market-pages [aria-label="下一页"]').click(),
+      "#market",
+      "page",
     );
     await hold("**/api/forumsyy?*", () => p.getByLabel("刷新论坛").click(), ".thread-toolbar", "forum");
     await hold("**/api/forumsyy/*", () => at(".thread .title").first().click(), ".board dialog", "post");

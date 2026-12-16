@@ -22,7 +22,7 @@
   font-style: italic;
 }
 .top .bar {
-  height: 82px;
+  height: var(--top-height);
 }
 .top .hot {
   border-radius: 7px;
@@ -42,7 +42,7 @@
 }
 .pin {
   position: sticky;
-  top: 0;
+  top: var(--top-height);
 }
 .roll {
   margin-top: 12px;
@@ -687,9 +687,7 @@
   }
 }
 @media (max-width: 720px) {
-  .top .bar {
-    height: 67px;
-  }
+
   .logo {
     font-size: 20px;
   }

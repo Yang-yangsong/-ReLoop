@@ -46,10 +46,11 @@ class ProductController {
     return ok(db.list(status, sellerId, categoryId, q, min, max, sort, size, (page - 1) * size));
   }
 
-  record MarketPage(List<ProductMapper.Product> items, boolean hasMore) {}
+  record MarketPage(List<ProductMapper.Product> items, boolean hasMore, long total) {}
 
   @GetMapping("/productssyy/page")
-  @Operation(summary = "在售市集分页，额外读取一条判断是否还有下一页")
+  @Operation(summary = "返回当前页在售商品和筛选后的总件数")
+  @org.springframework.transaction.annotation.Transactional(readOnly = true)
   public Api<MarketPage> page(
     @RequestParam(required = false) Long categoryId,
     @RequestParam(required = false) String q,
@@ -59,8 +60,9 @@ class ProductController {
   ) {
     require(page >= 1 && page <= 100000 && size > 0 && size <= 60, 400, "分页参数无效");
     require(List.of("new", "low", "high").contains(sort), 400, "排序参数无效");
-    var rows = db.list("ON_SALE", null, categoryId, q, null, null, sort, size + 1, (page - 1) * size);
-    return ok(new MarketPage(rows.subList(0, Math.min(rows.size(), size)), rows.size() > size));
+    long total = db.marketCount(categoryId, q);
+    var rows = db.list("ON_SALE", null, categoryId, q, null, null, sort, size, (page - 1) * size);
+    return ok(new MarketPage(rows, (long) page * size < total, total));
   }
 
   @GetMapping("/productssyy/showcase")

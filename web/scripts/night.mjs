@@ -18,7 +18,7 @@ for (const width of [1440, 390, 320, 768, 1153]) {
       if (r.status() >= 400) errors.push(r.url());
     });
     p.setDefaultTimeout(7500);
-    await p.goto("http://127.0.0.1:5173/#home");
+    await p.goto((process.argv[2] ?? "http://127.0.0.1:5173/") + "#home");
     const at = (s) => p.locator(s),
       wait = (ms) => p.waitForTimeout(ms);
     const snap = async (name, selector) => {
@@ -64,15 +64,17 @@ for (const width of [1440, 390, 320, 768, 1153]) {
     await p.screenshot({ path: "../.runtime/nightmarket" + width + ".jpg", quality: 90 });
     await p.keyboard.press("Escape");
     assert.equal(await at("#market article").count(), 12);
-    await at(".market-tail button").first().click();
-    await at("article").nth(23).waitFor();
-    await at(".market-tail button").first().click();
-    await at("article").nth(25).waitFor();
-    assert.equal(await p.getByText("显示更多", { exact: true }).count(), 0);
-    assert.equal(new Set(await at(".photo img").evaluateAll((imgs) => imgs.map((x) => x.src))).size, 26);
+    const photos = () => at("#market .photo img").evaluateAll((imgs) => imgs.map((x) => x.src));
+    const seen = new Set(await photos());
+    for (const n of [2, 3, 1]) {
+      await p.getByRole("button", { name: "第 " + n + " 页", exact: true }).click();
+      await at('.market-pages [aria-current][aria-label="第 ' + n + ' 页"]').waitFor();
+      assert.equal(await at("#market article").count(), n === 3 ? 2 : 12);
+      assert.equal((await at("header.top").boundingBox()).y, 0);
+      (await photos()).forEach((src) => seen.add(src));
+    }
+    assert.equal(seen.size, 26);
     if (width === 1440) await snap("whole", "#market");
-    await p.getByText("收起", { exact: true }).click();
-    assert.equal(await at("#market article").count(), 12);
     await at(".photo").first().click();
     await snap("itemnight", "dialog[open]");
     await p.getByText("我想要", { exact: true }).click();
@@ -84,7 +86,7 @@ for (const width of [1440, 390, 320, 768, 1153]) {
     await at(".room .pull-cord").click();
     await at("html:not(.night)").waitFor();
     assert.deepEqual(errors, []);
-    console.log(width, "lamp, night, persistence, room, 12/24/26/12, details, login passed");
+    console.log(width, "lamp, night, persistence, room, 12/12/2/12, details, login passed");
   } finally {
     await browser.close();
   }

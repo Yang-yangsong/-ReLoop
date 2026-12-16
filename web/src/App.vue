@@ -32,12 +32,13 @@ import { night, toggleNight } from "./theme";
 import { motion, jump } from "./motion";
 import CampusPass from "./CampusPass.vue";
 import ItemSpread from "./ItemSpread.vue";
+import MarketPages from "./MarketPages.vue";
 import MarketSort from "./MarketSort.vue";
 import Room from "./Room.vue";
 import Board from "./Board.vue";
 import SocialHub from "./SocialHub.vue";
 import Portrait from "./Portrait.vue";
-import { Mail } from "lucide-vue-next";
+import { Mail, ShieldCheck } from "lucide-vue-next";
 import { openInbox, openProfile, unread, people } from "./social";
 const board = ref<InstanceType<typeof Board>>();
 function switchLayer(fn: () => void) {
@@ -75,10 +76,9 @@ const {
   sort,
   busy,
   failure,
-  more,
-  expanded,
-  appendError,
-  collapse,
+  page,
+  pages,
+  total,
   load,
   init,
 } = useMarket();
@@ -157,7 +157,14 @@ function browse() {
     behavior: motion.value ? "smooth" : "instant",
   });
 }
+function turnPage(target: number) {
+  const market = document.getElementById("market");
+  market?.focus({ preventScroll: true });
+  market?.scrollIntoView({ behavior: "instant" });
+  void load(target);
+}
 function search() {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   query.value = term.value.trim();
   category.value = 0;
   load();
@@ -273,11 +280,11 @@ function auth(body: { username: string; password: string }) {
     const next = returnTo.value;
     close();
     tell("你好，" + login.user.nickname);
-    if (next === "account") {
+    if (isAdmin.value && (!next || next === "account")) openDesk();
+    else if (next === "account") {
       await nextTick();
       openProfile(login.user.id);
     } else if (next) await open(next);
-    else if (isAdmin.value) openDesk();
   });
 }
 function logout() {
@@ -382,6 +389,9 @@ onMounted(async () => {
       >
         <component :is="night ? Sun : Moon" :size="19" />
       </button>
+      <button v-if="isAdmin" class="admin-key" @click="openDesk" aria-label="进入管理台" title="进入管理台">
+        <ShieldCheck :size="19" /><span>管理台</span>
+      </button>
       <button class="mail-icon" v-if="user" @click="openInbox()" aria-label="私信列表">
         <Mail :size="20" /><b v-if="unread">{{ unread > 99 ? "99+" : unread }}</b>
       </button>
@@ -399,7 +409,7 @@ onMounted(async () => {
   <main class="wrap">
     <Feature :items="featured" :initialized="initialized" @browse="browse" @detail="detail" />
     <Room :items="featured" @detail="detail" />
-    <section id="market">
+    <section id="market" tabindex="-1" :aria-busy="busy" aria-label="校园市集">
       <div class="sectionTitle">
         <h2>{{ query ? "搜索结果" : "校园市集" }}<span v-if="!query">THE MARKET</span></h2>
         <MarketSort
@@ -429,7 +439,7 @@ onMounted(async () => {
       <div v-if="failure" class="empty">
         {{ failure }}<button class="light" @click="init"><RefreshCw :size="16" />重新加载</button>
       </div>
-      <div v-else-if="busy && !items.length" class="empty">
+      <div v-else-if="busy" class="empty">
         <LoadMark label="正在加载商品" />
       </div>
       <div v-else-if="!items.length" class="empty">
@@ -464,24 +474,7 @@ onMounted(async () => {
           <small><MapPin :size="14" />{{ p.location }}</small>
         </article>
       </div>
-      <div class="market-tail" v-if="more || expanded">
-        <p v-if="appendError" role="alert">{{ appendError }}</p>
-        <span role="status">已显示 {{ items.length }} 件{{ more ? "" : " · 已全部显示" }}</span>
-        <button v-if="more" class="light" :disabled="busy" @click="load(true)">
-          <LoadMark v-if="busy" compact label="正在加载更多商品">加载中…</LoadMark>
-          <template v-else>{{ appendError ? "重新加载" : "显示更多" }}<Plus :size="16" /></template>
-        </button>
-        <button
-          v-if="expanded"
-          :disabled="busy"
-          @click="
-            collapse();
-            browse();
-          "
-        >
-          收起<ArrowUp :size="15" />
-        </button>
-      </div>
+      <MarketPages v-if="!failure && !busy" :page="page" :pages="pages" :total="total" @change="turnPage" />
     </section>
     <Board ref="board" :items="boardItems" @detail="detail" @login="go('login')" />
   </main>
@@ -625,7 +618,7 @@ onMounted(async () => {
         <div class="row links">
           <button @click="orders"><Package :size="16" /> 订单</button
           ><button @click="go('favorites')">收藏</button
-          ><button v-if="isAdmin" @click="openDesk">市集管理</button
+          ><button v-if="isAdmin" @click="openDesk">进入管理台</button
           ><button @click="logout"><LogOut :size="16" /> 退出</button>
         </div>
         <div class="row">

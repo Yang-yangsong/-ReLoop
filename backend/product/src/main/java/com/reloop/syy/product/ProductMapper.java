@@ -47,6 +47,15 @@ interface ProductMapper {
   )
   List<Product> showcase();
 
+  @Select("""
+    <script>
+    SELECT COUNT(*) FROM product WHERE status='ON_SALE'
+    <if test="category!=null"> AND category_id=#{category}</if>
+    <if test="query!=null"> AND LOCATE(#{query},name)>0</if>
+    </script>
+    """)
+  long marketCount(Long category, String query);
+
   @Select(
     """
     <script>

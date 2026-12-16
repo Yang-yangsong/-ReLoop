@@ -244,7 +244,7 @@ function scroll() {
   if (!motion.value || !story.value || !frameRef.value || !live.value || isLamp.value) return;
   const r = story.value.getBoundingClientRect();
   const range = r.height - (frameRef.value.parentElement?.offsetHeight || 0);
-  const ratio = clamp(-r.top / Math.max(1, range));
+  const ratio = clamp((frameRef.value.parentElement!.getBoundingClientRect().top - r.top) / Math.max(1, range));
   if (Math.abs(scrollProgress - ratio) < 0.002) return;
   scrollProgress = ratio;
 

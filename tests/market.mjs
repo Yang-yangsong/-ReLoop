@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
-const origin = "http://127.0.0.1:8090";
-const secrets = JSON.parse(readFileSync(".runtime/secrets.json", "utf8"));
+const cloud = process.argv.includes("--local-d1");
+const origin = cloud ? "http://127.0.0.1:8793" : "http://127.0.0.1:8090";
+const secrets = cloud
+  ? { admin: readFileSync(".runtime/cloud/local-admin.txt", "utf8") }
+  : JSON.parse(readFileSync(".runtime/secrets.json", "utf8"));
 let count = 0;
 async function call(path, method = "GET", token = "", body, expected = 200, key = "") {
   const headers = { "Content-Type": "application/json" };
@@ -89,8 +92,8 @@ await call(O + "/" + next.id + "/confirm", "PUT", buyer.token);
 await call(O + "/" + next.id + "/confirm", "PUT", buyer.token, undefined, 409);
 assert.equal((await call(path)).status, "SOLD");
 assert.equal((await call(O + "/" + next.id, "GET", seller.token)).status, "COMPLETED");
-await call("/internal/productssyy/locks/" + next.id, "GET", "", undefined, 404);
-for (const m of ["user", "order", "product"]) {
+if (!cloud) await call("/internal/productssyy/locks/" + next.id, "GET", "", undefined, 404);
+for (const m of cloud ? [] : ["user", "order", "product"]) {
   const doc = await call("/docs/" + m);
   const paths = Object.keys(doc.paths);
   assert(paths.length > 0 && paths.every((p) => /^\/api\/[a-z]+syy(\/|$)/.test(p)));

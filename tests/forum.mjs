@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const base = "http://127.0.0.1:8090/api/";
+const base = process.argv[2] || "http://127.0.0.1:8090/api/";
+assert.equal(new URL(base).hostname, "127.0.0.1");
 async function call(url, method = "GET", body, token = "", status = 200) {
   const response = await fetch(base + url, {
     method,

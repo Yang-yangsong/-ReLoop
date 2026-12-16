@@ -125,8 +125,7 @@ html.night {
   background: var(--paper);
 }
 .night .theme-key:hover,
-.night .filters button:not(.chosen):hover,
-.night .market-tail .light:hover {
+.night .filters button:not(.chosen):hover {
   background: var(--field);
 }
 .night .top .search,
@@ -227,7 +226,6 @@ html.night {
   color: var(--accent);
 }
 .night .sectionTitle h2 span,
-.night .market-tail span,
 .night .empty,
 .night footer,
 .night .thread small,
@@ -407,4 +405,33 @@ html.night {
 }
 .night .frame .trigger {
   transition: transform 0.2s;
+}
+
+.admin-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 0 12px;
+  height: 36px;
+  font-weight: 700;
+  background: #242421;
+  color: #fff9ed;
+}
+.night .admin-key { background: #ffe6cb; color: #201c19; }
+.top .admin-key:hover { background: #ff713a; color: #181713; }
+@media (max-width: 1380px) {
+  .admin-key span { display: none; }
+  .admin-key { width: 32px; height: 32px; padding: 0; }
+  .bar:has(.admin-key) .me > span:last-child { display: none; }
+}
+@media (min-width: 721px) and (max-width: 850px) {
+  .top .bar .logo b { display: none; }
+  .top .bar .search { flex: 1; }
+}
+@media (max-width: 410px) {
+  .top .bar:has(.admin-key) { gap: 3px; }
+  .bar:has(.admin-key) .logo b { display: none; }
 }

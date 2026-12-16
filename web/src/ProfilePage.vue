@@ -19,6 +19,7 @@ import Portrait from "./Portrait.vue";
 import ProfileEdit from "./ProfileEdit.vue";
 const props = defineProps<{ id: number }>();
 const emit = defineEmits<{ login: []; write: []; sell: []; manage: []; product: [Item]; post: [number] }>();
+function openDesk() { location.hash = "admin"; }
 const owner = computed(() => props.id === session.value?.user.id);
 const profile = computed(() => people[props.id]);
 const tab = ref<"posts" | "items" | "fansOf" | "followsOf">("posts");
@@ -126,6 +127,7 @@ onMounted(async () => {
             </div>
           </div>
           <div class="profile-actions" v-if="owner">
+            <button v-if="session?.user.role === 'ADMIN'" @click="openDesk">进入管理台 ↗</button>
             <button @click="editing = true"><PenLine :size="15" />编辑资料</button>
             <button @click="emit('manage')"><Settings2 :size="16" />账户管理</button>
           </div>

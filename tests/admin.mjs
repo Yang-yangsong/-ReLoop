@@ -21,7 +21,9 @@ async function call(path, login, method = "GET", body, status = 200) {
   assert.equal(response.status, status, path + " " + data.message);
   return data.data;
 }
-const secret = JSON.parse(readFileSync(".runtime/secrets.json", "utf8")).admin;
+const secret = base === "http://127.0.0.1:8793/api/"
+  ? readFileSync(".runtime/cloud/local-admin.txt", "utf8")
+  : JSON.parse(readFileSync(".runtime/secrets.json", "utf8")).admin;
 const admin = await call(U + "/login", null, "POST", { username: "admin", password: secret });
 const key = randomUUID().slice(0, 8);
 const account = { username: "qa_" + key, password: randomUUID(), nickname: "审核测试" };

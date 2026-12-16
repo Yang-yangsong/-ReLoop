@@ -1,8 +1,8 @@
 import { computed, ref } from "vue";
 import { api, P, C, type Item } from "./api";
 
-const pageSize = 12;
-type MarketPage = { items: Item[]; hasMore: boolean };
+const size = 12;
+type MarketPage = { items: Item[]; total: number };
 export function useMarket() {
   const items = ref<Item[]>([]),
     featured = ref<Item[]>([]);
@@ -13,53 +13,50 @@ export function useMarket() {
     category = ref(0);
   const busy = ref(false),
     failure = ref(""),
-    more = ref(false),
-    appendError = ref("");
-  const expanded = computed(() => items.value.length > pageSize);
-  let seq = 0,
-    generation = 0,
-    page = 1;
-  async function load(append = false) {
-    if (append && (busy.value || !more.value)) return;
-    const request = ++seq;
-    if (!append) {
-      page = 1;
-      items.value = [];
-      more.value = false;
-    }
+    page = ref(1),
+    total = ref(0);
+  const pages = computed(() => Math.ceil(total.value / size));
+  let generation = 0,
+    pending: AbortController | undefined;
+  async function load(target = 1): Promise<void> {
+    pending?.abort();
+    const request = (pending = new AbortController());
     busy.value = true;
-    failure.value = appendError.value = "";
+    failure.value = "";
     const params = new URLSearchParams({
       q: query.value,
       sort: sort.value,
-      page: String(page),
-      size: String(pageSize),
+      page: String(target),
+      size: String(size),
     });
     if (category.value) params.set("categoryId", String(category.value));
     try {
-      const result = await api<MarketPage>(P + "/page?" + params);
-      if (request !== seq) return;
-      const seen = new Set(items.value.map((item) => item.id));
-      items.value = [...items.value, ...result.items.filter((item) => !seen.has(item.id))];
-      more.value = result.hasMore;
-      page++;
+      const result = await api<MarketPage>(
+        P + "/page?" + params,
+        "GET",
+        undefined,
+        undefined,
+        request.signal,
+      );
+      if (request !== pending) return;
+      total.value = result.total;
+      // 最后一件商品被订走时退回有效页。
+      if (target > 1 && !result.items.length) return await load(Math.max(1, pages.value));
+      items.value = result.items;
+      page.value = target;
     } catch (e) {
-      if (request === seq) (append ? appendError : failure).value = (e as Error).message;
+      if (request === pending) {
+        failure.value = (e as Error).message;
+        page.value = target;
+      }
     } finally {
-      if (request === seq) busy.value = false;
+      if (request === pending) busy.value = false;
     }
-  }
-  function collapse() {
-    if (busy.value) return;
-    items.value = items.value.slice(0, pageSize);
-    more.value = true;
-    appendError.value = "";
-    page = 2;
   }
   async function init() {
     const current = ++generation;
     const [, showcase, groups] = await Promise.allSettled([
-      load(),
+      load(page.value),
       api<Item[]>(P + "/showcase"),
       api<{ id: number; name: string }[]>(C),
     ]);
@@ -78,10 +75,9 @@ export function useMarket() {
     sort,
     busy,
     failure,
-    more,
-    expanded,
-    appendError,
-    collapse,
+    page,
+    pages,
+    total,
     load,
     init,
   };

@@ -88,6 +88,11 @@ export function subscribe(
   async function listen() {
     let retry = 800;
     while (!signal.aborted) {
+      if (document.hidden) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        continue;
+      }
+      const start = Date.now();
       try {
         const next = await api<number>(path + "/watch?after=" + after, "GET", undefined, undefined, signal);
         if (signal.aborted) return;
@@ -97,6 +102,9 @@ export function subscribe(
         }
         disconnected?.(false);
         retry = 800;
+        const interval = path === forum ? 15000 : hub.value?.page === "chat" ? 3000 : 10000;
+        const delay = interval - (Date.now() - start);
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       } catch {
         if (signal.aborted) return;
         disconnected?.(true);
