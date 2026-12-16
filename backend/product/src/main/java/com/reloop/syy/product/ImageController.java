@@ -27,9 +27,18 @@ class ImageController {
   }
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  @Operation(summary = "上传商品照片，解码后缩放到最长边 1600 像素并移除元数据")
+  @Operation(summary = "上传照片或论坛 GIF，保留动图的帧延时和透明度")
   public synchronized Api<String> upload(@RequestParam MultipartFile file) throws IOException {
     service.checkSeller();
+    if (MediaType.IMAGE_GIF_VALUE.equalsIgnoreCase(file.getContentType())) {
+      require(file.getSize() <= 5 * 1024 * 1024, 413, "GIF 不能超过 5 MB");
+      byte[] bytes = new ForumGif(file.getBytes()).render(false);
+      Files.createDirectories(root);
+      String key = UUID.randomUUID() + ".gif";
+      Files.write(root.resolve(key), bytes, StandardOpenOption.CREATE_NEW);
+      forum.upload(key, com.reloop.syy.core.Identity.id());
+      return Api.ok(key);
+    }
     try (var stream = ImageIO.createImageInputStream(file.getInputStream())) {
       var readers = ImageIO.getImageReaders(stream);
       require(readers.hasNext(), 400, "请选择 JPG 或 PNG 图片");
@@ -77,10 +86,19 @@ class ImageController {
     }
   }
 
-  @GetMapping(value = "/{key}", produces = "image/jpeg")
-  @Operation(summary = "读取商品照片")
-  public org.springframework.core.io.Resource read(@PathVariable String key) {
-    require(key.matches("[a-f0-9-]{36}[.]jpg") && Files.isRegularFile(root.resolve(key)), 404, "找不到图片");
-    return new org.springframework.core.io.FileSystemResource(root.resolve(key));
+  @GetMapping("/{key}")
+  @Operation(summary = "读取照片或论坛动图，可只取 GIF 首帧")
+  public ResponseEntity<org.springframework.core.io.Resource> read(
+    @PathVariable String key, @RequestParam(defaultValue = "false") boolean still
+  ) throws IOException {
+    require(key.matches("[a-f0-9-]{36}[.](jpg|gif)") && Files.isRegularFile(root.resolve(key)), 404, "找不到图片");
+    boolean gif = key.endsWith(".gif");
+    var path = root.resolve(key);
+    org.springframework.core.io.Resource body = gif && still
+      ? new org.springframework.core.io.ByteArrayResource(new ForumGif(Files.readAllBytes(path)).render(true))
+      : new org.springframework.core.io.FileSystemResource(path);
+    return ResponseEntity.ok().contentType(gif ? MediaType.IMAGE_GIF : MediaType.IMAGE_JPEG)
+      .header("X-Content-Type-Options", "nosniff")
+      .header("Content-Security-Policy", "default-src 'none'; sandbox").body(body);
   }
 }

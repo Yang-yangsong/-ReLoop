@@ -1,3 +1,5 @@
+import { forumGif } from "./gif.mjs";
+
 export function check(ok, status = 400, message = "请检查填写的内容") {
   if (!ok) throw Object.assign(new Error(message), { status });
   return ok;
@@ -81,7 +83,7 @@ export async function context(req, db) {
     )
       check(false, 403, "当前处于禁言期，暂时无法发言");
     const size = Number(req.headers.get("content-length") || 0);
-    check(size <= (upload ? 1550000 : 24000), 413, "提交内容过大");
+    check(size <= (upload ? (path === "images" ? 6 * 1024 * 1024 : 1550000) : 24000), 413, "提交内容过大");
     if (!upload && req.body && req.headers.get("content-length") !== "0") {
       check(req.headers.get("content-type")?.startsWith("application/json"));
       const value = await req.json().catch(() => null);
@@ -154,6 +156,26 @@ export async function context(req, db) {
 export async function upload(c, avatar = false) {
   const form = await c.req.formData().catch(() => null);
   const file = form?.get("file");
+  if (!avatar && file?.type === "image/gif") {
+    check(file.size <= 5 * 1024 * 1024, 413, "GIF 不能超过 5 MB");
+    const bytes = forumGif(new Uint8Array(await file.arrayBuffer()));
+    const key = crypto.randomUUID() + ".gif";
+    // Keep each row below the D1 2 MB limit. Only the base key can be attached to a post.
+    const writes = [];
+    for (let i = 0; i < bytes.length; i += gifPartSize) {
+      const name = i ? key + "." + writes.length : key;
+      writes.push(
+        c.stmt(
+          "INSERT INTO media(id,owner,jpeg) VALUES(?,?,?)",
+          name,
+          c.uid,
+          bytes.slice(i, i + gifPartSize).buffer,
+        ),
+      );
+    }
+    await c.db.batch(writes);
+    return key;
+  }
   check(
     file?.type === "image/jpeg" && file.size > 16 && file.size <= 1500000,
     400,
@@ -175,11 +197,25 @@ export async function upload(c, avatar = false) {
   await c.db.batch(batch);
   return key;
 }
+const gifPartSize = 1400000;
 export async function photo(c, key) {
   const bytes = found(await c.stmt("SELECT jpeg FROM media WHERE id=?", key).first("jpeg"));
-  return new Response(new Uint8Array(bytes), {
+  const gif = key.endsWith(".gif");
+  let data = new Uint8Array(bytes);
+  if (gif && data.length === gifPartSize) {
+    const parts = [data];
+    for (let i = 1; i <= 3; i++) {
+      const next = await c.stmt("SELECT jpeg FROM media WHERE id=?", key + "." + i).first("jpeg");
+      if (!next) break;
+      parts.push(new Uint8Array(next));
+      if (next.length < gifPartSize) break;
+    }
+    data = new Uint8Array(await new Blob(parts).arrayBuffer());
+  }
+  if (gif && c.q.still === "1") data = forumGif(data, true);
+  return new Response(data, {
     headers: {
-      "Content-Type": "image/jpeg",
+      "Content-Type": gif ? "image/gif" : "image/jpeg",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public,max-age=3600",
       "Content-Security-Policy": "default-src 'none'; sandbox",
@@ -187,6 +223,9 @@ export async function photo(c, key) {
   });
 }
 export async function ownImage(c, key) {
-  check(/^[a-f0-9-]{36}\.jpg$/.test(key));
+  check(
+    typeof key === "string" &&
+      (/^[a-f0-9-]{36}\.jpg$/.test(key) || (c.service === "forumsyy" && /^[a-f0-9-]{36}\.gif$/.test(key))),
+  );
   permit(await c.one("SELECT 1 FROM media WHERE id=? AND owner=?", key, c.uid));
 }

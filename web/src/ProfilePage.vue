@@ -10,6 +10,7 @@ import {
   profiles,
   forum,
   images,
+  postPhoto,
   stamp,
   type Person,
   type Post,
@@ -151,7 +152,7 @@ onMounted(async () => {
       <div class="prints" v-if="tab === 'posts'">
         <button class="print" v-for="post in posts" :key="post.id" @click="emit('post', post.id)">
           <div v-if="post.pictures" class="print-img">
-            <img :src="photo(images(post)[0])" alt="" loading="lazy" /><Layers
+            <img :src="postPhoto(images(post)[0])" alt="" loading="lazy" /><Layers
               v-if="images(post).length > 1"
               :size="16"
             />

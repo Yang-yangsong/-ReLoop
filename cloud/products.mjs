@@ -174,7 +174,7 @@ export async function products(c) {
       ...(await draft(c)),
     );
   const [raw, action, sub] = path.split("/");
-  if (method === "GET" && raw === "images" && !sub && /^[a-f0-9-]{36}\.jpg$/.test(action))
+  if (method === "GET" && raw === "images" && !sub && /^[a-f0-9-]{36}\.(jpg|gif)$/.test(action))
     return photo(c, action);
   const target = id(raw);
   const get = async () => found(await one(select + "WHERE id=? AND status<>'DELETED'", target));

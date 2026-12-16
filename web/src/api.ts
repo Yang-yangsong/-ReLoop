@@ -49,6 +49,21 @@ export function setLogin(data: Login | null) {
 async function prepareImage(form: FormData) {
   const file = form.get("file");
   if (!(file instanceof File)) return;
+  if (form.get("usage") === "forum" && (file.type === "image/gif" || /\.gif$/i.test(file.name))) {
+    if (file.size > 5 * 1024 * 1024) throw Error("GIF 不能超过 5 MB");
+    const header = await file.slice(0, 10).arrayBuffer();
+    if (header.byteLength < 10 || !/^GIF8[79]a/.test(new TextDecoder().decode(header))) {
+      throw Error("请选择有效的 GIF 文件");
+    }
+    const dimensions = new DataView(header);
+    if (Math.max(dimensions.getUint16(6, true), dimensions.getUint16(8, true)) > 1920)
+      throw Error("GIF 最长边不能超过 1920 像素");
+    const frame = await createImageBitmap(file).catch(() => null);
+    if (!frame) throw Error("无法读取这张 GIF，请重新选择");
+    frame.close();
+    form.set("file", file.slice(0, file.size, "image/gif"), "post.gif");
+    return;
+  }
   const image = await createImageBitmap(file);
   try {
     const canvas = document.createElement("canvas");

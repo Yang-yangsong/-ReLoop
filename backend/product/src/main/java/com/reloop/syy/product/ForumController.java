@@ -36,7 +36,7 @@ class ForumController {
     @NotBlank @Size(max = 1200) String content,
     @Positive Long productId,
     @Positive Long sourceId,
-    @Size(max = 6) List<@NotNull @Pattern(regexp = "[a-f0-9-]{36}[.]jpg") String> images
+    @Size(max = 6) List<@NotNull @Pattern(regexp = "[a-f0-9-]{36}[.](jpg|gif)") String> images
   ) {}
 
   record Response(@NotBlank @Size(max = 500) String content) {}

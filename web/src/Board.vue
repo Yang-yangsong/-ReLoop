@@ -32,6 +32,7 @@ import {
   openProfile,
   openInbox,
   images,
+  postPhoto,
   type Entry as Reply,
   type Post,
 } from "./social";
@@ -232,9 +233,11 @@ function upload(e: Event) {
   input.value = "";
   const target = draft.value;
   act(async () => {
-    if (files.length + target.images.length > 6) throw Error("每篇最多 6 张照片");
+    if (files.length + target.images.length > 6) throw Error("每篇最多 6 张图片，可混合照片和 GIF");
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) throw Error("每张图片不能超过 5 MB");
     for (const file of files) {
       const form = new FormData();
+      form.set("usage", "forum");
       form.set("file", file);
       target.images.push(await api<string>(P + "/images", "POST", form));
     }
@@ -372,11 +375,27 @@ function remove(r?: Reply) {
             :class="{ copycard: !preview(p), catalog: colors[preview(p)] }"
             :style="{ backgroundColor: colors[preview(p)] }"
           >
-            <img v-if="preview(p)" :src="photo(preview(p))" alt="" loading="lazy" />
+            <img v-if="preview(p)" :src="postPhoto(preview(p))" alt="" loading="lazy" decoding="async" />
             <em v-else>{{ p.content }}</em>
-            <b>{{ p.topic }}</b><i v-if="images(p).length > 1">{{ images(p).length }} 张</i>
+            <b>{{ p.topic }}</b>
+            <i v-if="preview(p).endsWith('.gif') || images(p).length > 1">
+              {{
+                [
+                  preview(p).endsWith(".gif") ? "GIF" : "",
+                  images(p).length > 1 ? images(p).length + " 张" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              }}
+            </i>
           </span>
-          <img class="thread-photo" v-else-if="p.pictures" :src="photo(images(p)[0])" alt="" loading="lazy" />
+          <img
+            class="thread-photo"
+            v-else-if="p.pictures"
+            :src="postPhoto(images(p)[0])"
+            alt=""
+            loading="lazy"
+          />
           <span
             ><small v-if="!prints"
               >{{ p.topic }}　/　{{ people[p.authorId]?.nickname || p.author }}　{{
@@ -440,23 +459,26 @@ function remove(r?: Reply) {
           <div class="photos">
             <div v-for="(name, i) in draft.images" :key="name">
               <button type="button" @click="cover(i)" aria-label="设为封面">
-                <img :src="photo(name)" alt="上传预览" /><small v-if="!i">封面</small>
+                <img :src="postPhoto(name)" alt="上传预览" /><small v-if="!i">封面</small>
               </button>
               <button type="button" @click="draft.images.splice(i, 1)" aria-label="移除图片">
                 <X :size="15" />
               </button>
             </div>
             <label v-if="draft.images.length < 6"
-              ><ImagePlus :size="20" />添加照片 {{ draft.images.length }}/6<input
+              ><ImagePlus :size="20" />照片 / GIF {{ draft.images.length }}/6<input
                 type="file"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/gif,.gif"
                 multiple
                 hidden
                 @change="upload"
                 :disabled="sending"
             /></label>
           </div>
-          <small v-if="draft.images.length > 1">点击照片，将它设为封面</small>
+          <small
+            >每张不超过 5 MB。{{ draft.images.length > 1 ? "点选图片设为封面。" : "" }}GIF
+            设为封面后可直接在帖子列表播放。</small
+          >
           <button type="button" class="source" v-if="draft.sourceId" @click="draft.sourceId = undefined">
             <Repeat2 :size="15" />转发原帖 #{{ draft.sourceId }} · 取消关联
           </button>

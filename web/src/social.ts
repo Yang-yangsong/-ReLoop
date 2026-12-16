@@ -1,5 +1,6 @@
 import { computed, reactive, ref, shallowRef, watch } from "vue";
-import { api, U, session } from "./api";
+import { api, U, session, photo } from "./api";
+import { motion } from "./motion";
 
 export const profiles = U + "/profiles",
   inbox = U + "/inbox",
@@ -70,6 +71,8 @@ watch(
 export const avatar = (id: number, revision: number) =>
   import.meta.env.BASE_URL + profiles.slice(1) + "/" + id + "/avatar?v=" + revision;
 export const images = (p: Post) => (p.pictures ? p.pictures.split(",") : []);
+export const postPhoto = (key: string) =>
+  photo(key) + (!motion.value && key.endsWith(".gif") ? "?still=1" : "");
 export const stamp = (s: string) => s.slice(5, 16).replace("T", " ");
 export const hub = shallowRef<{ page: "profile" | "inbox" | "chat"; id: number; share?: Post }>();
 export const openProfile = (id: number) => (hub.value = { page: "profile", id });

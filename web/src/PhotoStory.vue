@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { ChevronLeft, ChevronRight, ZoomIn, X } from "lucide-vue-next";
-import { photo } from "./api";
+import { postPhoto as photo } from "./social";
 import LoadMark from "./LoadMark.vue";
 const props = defineProps<{ files: string[] }>();
 const index = ref(0),
