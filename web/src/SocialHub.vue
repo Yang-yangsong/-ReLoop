@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ArrowLeft, ArrowUpRight, Mail, Search, Send, X, Newspaper } from "lucide-vue-next";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Mail,
+  Search,
+  Send,
+  X,
+  Newspaper,
+  Sticker,
+  Keyboard,
+} from "lucide-vue-next";
+import StickerArt from "./StickerArt.vue";
+import StickerTray from "./StickerTray.vue";
+import { readMessage, type StickerItem } from "./stickers";
 import NoticeFeed from "./NoticeFeed.vue";
 import { cloud, session, api, type Item } from "./api";
 import {
@@ -41,6 +54,43 @@ const query = ref(""),
   searching = ref(false),
   hasNext = ref(false);
 const peer = computed(() => (hub.value?.page === "chat" ? hub.value.id : 0));
+const tray = ref(false),
+  roll = ref<StickerItem>(),
+  input = ref<HTMLTextAreaElement>();
+const messagesForDisplay = computed(() => history.value.map((m) => ({ ...m, ...readMessage(m.content) })));
+const remaining = computed(() => 1000 - (roll.value ? roll.value.tag.length + 1 : 0) - text.value.length);
+function toggleTray(open: boolean) {
+  if (open) input.value?.blur();
+  tray.value = open;
+}
+watch([tray, roll], async () => {
+  const el = log.value;
+  if (!el || el.scrollHeight - el.scrollTop - el.clientHeight > 75) return;
+  await nextTick();
+  if (el === log.value) el.scrollTop = el.scrollHeight;
+});
+function chooseRoll(id: StickerItem) {
+  roll.value = id;
+  toggleTray(false);
+}
+async function insertEmoji(emoji: string) {
+  const el = input.value;
+  if (!el) return;
+  const start = el.selectionStart,
+    end = el.selectionEnd;
+  if (emoji.length > remaining.value + end - start) {
+    error.value = "消息太长，请先删减文字";
+    return;
+  }
+  error.value = "";
+  text.value = text.value.slice(0, start) + emoji + text.value.slice(end);
+  await nextTick();
+  el.setSelectionRange(start + emoji.length, start + emoji.length);
+}
+function cancel() {
+  if (tray.value) toggleTray(false);
+  else close();
+}
 const heading = computed(() =>
   peer.value
     ? people[peer.value]?.nickname || "私信"
@@ -193,6 +243,8 @@ watch(hub, async (view) => {
   lookup++;
   results.value = [];
   history.value = [];
+  tray.value = false;
+  roll.value = undefined;
   text.value = "";
   share.value = view?.share;
   more.value = false;
@@ -228,7 +280,9 @@ async function send() {
   const view = hub.value,
     owner = me.value,
     postId = share.value?.id;
-  const content = text.value.trim() || (share.value ? "分享帖子 · " + share.value.title : "");
+  const caption = text.value.trim() || (share.value ? "分享帖子 · " + share.value.title : "");
+  const content = roll.value ? [roll.value.tag, caption].filter(Boolean).join("\n") : caption;
+  if (remaining.value < 0 || content.length > 1000) return;
   if (!content || !peer.value || sending.value) return;
   const key = JSON.stringify([owner, peer.value, content, postId]);
   if (lastDraft !== key) {
@@ -241,6 +295,8 @@ async function send() {
     const row = await api<Message>(inbox + "/" + peer.value, "POST", { content, postId, nonce });
     if (view !== hub.value) return;
     text.value = "";
+    roll.value = undefined;
+    tray.value = false;
     share.value = undefined;
     lastDraft = "";
     await merge([row]);
@@ -267,7 +323,7 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
     ref="dialog"
     class="social"
     :class="{ wide: hub?.page === 'profile' }"
-    @cancel.prevent="close"
+    @cancel.prevent="cancel"
     @click.self="close"
     :aria-label="heading"
   >
@@ -345,19 +401,37 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
           </template>
         </div>
         <template v-else>
-          <div class="social-scroll conversation-log" ref="log" role="log" aria-label="私信记录">
+          <div
+            class="social-scroll conversation-log"
+            ref="log"
+            role="log"
+            aria-label="私信记录"
+            @click="toggleTray(false)"
+          >
             <button class="older" v-if="more" :disabled="busy" @click="run(() => messages(true))">
               更早的消息 ↑
             </button>
             <p v-if="!history.length && !busy" class="blank">从一句你好开始</p>
-            <div class="mail-bubble" v-for="m in history" :key="m.id" :class="{ out: m.sender === me }">
+            <div
+              class="mail-bubble"
+              v-for="m in messagesForDisplay"
+              :key="m.id"
+              :class="{ out: m.sender === me }"
+            >
               <button @click="openProfile(m.sender)" aria-label="查看发信人">
                 <Portrait :id="m.sender" :size="32" />
               </button>
               <div>
                 <time>{{ stamp(m.createdAt) }}</time>
-                <p>
-                  {{ m.content }}
+                <StickerArt
+                  v-if="m.sticker"
+                  class="sent-roll"
+                  :item="m.sticker"
+                  role="img"
+                  :aria-label="m.sticker.pack + '表情：' + m.sticker.label"
+                />
+                <p v-if="m.caption || m.postId">
+                  <span v-text="m.caption"></span>
                   <button v-if="m.postId" @click="leave(() => emit('post', m.postId!))">
                     <Newspaper :size="16" />查看帖子 ↗
                   </button>
@@ -365,26 +439,61 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
               </div>
             </div>
           </div>
-          <form class="compose" @submit.prevent="send">
+          <form class="compose" :class="{ 'tray-open': tray }" @submit.prevent="send">
             <div class="quote" v-if="share">
               <Newspaper :size="17" /><span>{{ share.title }}</span
-              ><button aria-label="取消转发" type="button" @click="share = undefined">
+              ><button aria-label="取消转发" type="button" :disabled="sending" @click="share = undefined">
                 <X :size="16" />
               </button>
             </div>
+            <div v-if="roll" class="roll-preview">
+              <button type="button" :disabled="sending" @click="toggleTray(!tray)" aria-label="更换表情包">
+                <StickerArt :key="roll.tag" :item="roll" aria-hidden="true" />
+                <span>{{ roll.pack }} · {{ roll.label }}</span>
+              </button>
+              <button type="button" :disabled="sending" @click="roll = undefined" aria-label="移除表情包">
+                <X :size="17" />
+              </button>
+            </div>
+            <small v-if="remaining < 0" role="alert">添加表情包后还需删减 {{ -remaining }} 个字符</small>
+            <button
+              type="button"
+              class="sticker-toggle"
+              :disabled="sending"
+              :aria-expanded="tray"
+              :aria-label="tray ? '收起表情面板' : '表情包'"
+              title="表情包"
+              @click="tray ? input?.focus() : toggleTray(true)"
+            >
+              <Keyboard v-if="tray" :size="23" /><Sticker v-else :size="24" />
+            </button>
             <textarea
+              ref="input"
+              @focus="toggleTray(false)"
               rows="2"
               v-model="text"
               aria-label="私信内容"
-              :placeholder="share ? '附上一句话…' : '写一条消息…'"
+              :placeholder="share || roll ? '附上一句话…' : '写一条消息…'"
               @keydown.enter="enter"
               maxlength="1000"
               :disabled="sending"
             />
-            <button class="dark" aria-label="发送私信" :disabled="sending || (!share && !text.trim())">
+            <button
+              class="dark"
+              aria-label="发送私信"
+              :disabled="sending || remaining < 0 || (!roll && !share && !text.trim())"
+            >
               <Send :size="17" />
             </button>
           </form>
+          <StickerTray
+            v-if="tray"
+            :selected="roll"
+            :disabled="sending"
+            @sticker="chooseRoll"
+            @emoji="insertEmoji"
+            @close="toggleTray(false)"
+          />
         </template>
       </template>
     </div>

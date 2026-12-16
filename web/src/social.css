@@ -402,6 +402,55 @@
   line-height: 1.5;
   font-size: 16px;
 }
+.compose.tray-open {
+  margin-bottom: 10px;
+}
+.sticker-toggle {
+  width: 40px;
+  height: 42px;
+  border-radius: 8px;
+}
+.sticker-toggle:hover,
+.sticker-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--paper);
+}
+.social .sent-roll {
+  width: clamp(106px, 30vw, 138px);
+}
+.roll-preview {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+.roll-preview button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.roll-preview .sticker-art {
+  width: 58px;
+  margin-right: 4px;
+}
+.compose small[role="alert"] {
+  margin: 0;
+  flex-basis: 100%;
+}
+@media (max-height: 520px) {
+  .compose .roll-preview .sticker-art {
+    width: 38px;
+  }
+  .social .compose {
+    margin-block: 4px;
+    gap: 3px;
+  }
+  .compose textarea {
+    height: 38px;
+  }
+}
 .compose .dark {
   border-radius: 6px;
   width: 42px;
