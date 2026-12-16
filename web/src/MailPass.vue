@@ -4,7 +4,7 @@ import HumanCheck from "./HumanCheck.vue";
 import { cloud, api, U, type Login } from "./api";
 import LoadMark from "./LoadMark.vue";
 const props = defineProps<{ purpose: "bind" | "login" | "reset" | "register" }>();
-const emit = defineEmits<{ login: [Login]; back: []; signup: [] }>();
+const emit = defineEmits<{ login: [Login]; back: []; signup: []; reset: [string] }>();
 const username = ref(""),
   challenge = ref(""),
   nonce = ref(0),
@@ -105,8 +105,8 @@ async function verify() {
       <strong role="status">{{
         purpose === "bind" ? "邮箱已绑定，可用于登录和找回密码" : "密码已更新，所有设备已退出登录"
       }}</strong>
-      <button v-if="purpose === 'reset'" type="button" class="submit" @click="emit('back')">
-        返回登录 →
+      <button v-if="purpose === 'reset'" type="button" class="submit" @click="emit('reset', email)">
+        用此邮箱和新密码登录 →
       </button>
     </template>
     <form v-else @submit.prevent="verify">
@@ -116,7 +116,7 @@ async function verify() {
         }}{{ cloud ? "" : " · 邮箱验证由转场云端提供" }}</small
       >
       <label v-if="purpose === 'register' && !sent"
-        >用户名<input
+        >用户名（登录用，可另设昵称）<input
           v-model.trim="username"
           required
           autocomplete="username"

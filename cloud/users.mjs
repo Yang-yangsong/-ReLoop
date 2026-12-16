@@ -14,21 +14,29 @@ export async function users(c) {
   const detail = async (target) =>
     person(found(await one(profile + " WHERE id=? AND enabled=1", uid, target)));
   if (route === "POST login") {
-    const { username, password } = b;
+    const { password } = b;
+    const username = typeof b.username === "string" ? b.username.trim() : "";
+    const byEmail = username.includes("@");
     check(
-      typeof username === "string" &&
-        /^[a-zA-Z0-9_]{3,32}$/.test(username) &&
+      (byEmail
+        ? username.length <= 254 && /^[^@\s]+@[^@\s]+$/.test(username)
+        : /^[a-zA-Z0-9_]{3,32}$/.test(username)) &&
         typeof password === "string" &&
         /^[ -~]+$/.test(password) &&
         password.trim().length > 0 &&
         password.length >= 8 &&
         password.length <= 64,
       400,
-      "请使用 3–32 位字母、数字或下划线作为账号，密码 8–64 位",
+      "请输入绑定邮箱或注册用户名，密码为 8–64 位",
     );
-    const row = await one("SELECT id,salt,digest,enabled FROM users WHERE username=?", username);
+    const row = byEmail
+      ? await one(
+          "SELECT u.id,u.salt,u.digest,u.enabled FROM mail_accounts m JOIN users u ON u.id=m.uid WHERE m.email=?",
+          username.toLowerCase(),
+        )
+      : await one("SELECT id,salt,digest,enabled FROM users WHERE username=?", username);
     const candidate = await derive(password, row?.salt || crypto.randomUUID());
-    check(candidate === row?.digest, 401, "账号或密码不正确");
+    check(candidate === row?.digest, 401, "邮箱、用户名或密码不正确，请勿填写个人昵称");
     permit(row.enabled);
     return session(c, row.id);
   }

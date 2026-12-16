@@ -59,7 +59,7 @@ class UserService implements ApplicationRunner {
   record Login(String token, UserMapper.User user) {}
 
   Login login(String name, String password) {
-    var account = users.account(name);
+    var account = name.contains("@") ? users.accountByEmail(name.toLowerCase(java.util.Locale.ROOT)) : users.account(name);
     boolean match = hash.matches(password, account == null ? dummy : account.passwordHash());
     require(match && account != null, 401, "账号或密码有误");
     var user = get(account.id());

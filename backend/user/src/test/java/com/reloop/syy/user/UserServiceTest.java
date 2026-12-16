@@ -14,6 +14,13 @@ class UserServiceTest {
   final UserService service = new UserService(users, mock(JwtEncoder.class));
 
   @Test
+  void loginSearchesOnlyVerifiedMailForEmailIdentifiers() {
+    assertThrows(ResponseStatusException.class, () -> service.login("Student@Example.test", "sample123"));
+    verify(users).accountByEmail("student@example.test");
+    verifyNoMoreInteractions(users);
+  }
+
+  @Test
   void administratorNameReserved() {
     assertThrows(ResponseStatusException.class, () -> service.register("ADMIN", "password1", "admin", "a@example.test"));
     verifyNoInteractions(users);

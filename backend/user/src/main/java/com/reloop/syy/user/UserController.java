@@ -24,7 +24,7 @@ class UserController {
   }
 
   record Credentials(
-    @NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,32}") String username,
+    @NotBlank @Size(max = 254) @Pattern(regexp = "[A-Za-z0-9_]{3,32}|[^@\\s]+@[^@\\s]+") String username,
     @NotBlank @Size(min = 8, max = 64) @Pattern(regexp = "[ -~]+") String password,
     @Size(max = 32) String nickname
   ) {}

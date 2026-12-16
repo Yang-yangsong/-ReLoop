@@ -51,6 +51,9 @@ interface UserMapper {
   @Select("SELECT id,password_hash FROM sys_user WHERE username=#{name}")
   Account account(String name);
 
+  @Select("SELECT u.id,u.password_hash FROM verified_mail m JOIN sys_user u ON u.id=m.user_id WHERE m.email=#{email}")
+  Account accountByEmail(String email);
+
   @Select("SELECT COUNT(*) FROM verified_mail WHERE email=#{email}")
   int hasEmail(String email);
 

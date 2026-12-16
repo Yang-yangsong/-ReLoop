@@ -69,6 +69,10 @@ await assert.rejects(call("register", { ...data, password: "12345678" }));
 await assert.rejects(call("register", { ...data, username: "elsewhere" }));
 const first = await call("register", data);
 assert.equal(first.user.username, name);
+assert.equal(
+  (await call("login", { username: " A@EXAMPLE.TEST ", password: account.password })).user.id,
+  first.user.id,
+);
 await assert.rejects(call("register", data));
 assert.equal((await call("email", null, first.token)).bound, true);
 const verify = (payload, token) => call("email/verify", { ...payload, code: message.code }, token);
@@ -82,6 +86,23 @@ await call("email/send", reset);
 await verify(reset);
 await assert.rejects(call("email", null, first.token), (e) => e.status === 401);
 await assert.rejects(call("login", account));
+await assert.rejects(
+  call("login", { username: signup.email, password: account.password }),
+  (e) => e.status === 401,
+);
+assert.equal(
+  (await call("login", { username: signup.email, password: reset.password })).user.id,
+  first.user.id,
+);
+await assert.rejects(
+  call("login", { username: "none@example.test", password: reset.password }),
+  (e) => e.status === 401,
+);
+sqlite.prepare("UPDATE users SET nickname=? WHERE id=?").run("campus_nick", first.user.id);
+await assert.rejects(
+  call("login", { username: "campus_nick", password: reset.password }),
+  (e) => e.status === 401,
+);
 assert.equal((await call("login", { username: name, password: reset.password })).user.id, first.user.id);
 const other = { ...login, email: "test@example.test" };
 await call("email/send", other);

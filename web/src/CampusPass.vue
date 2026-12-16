@@ -11,6 +11,7 @@ import { motion } from "./motion";
 defineProps<{ register: boolean; working: boolean; error: string }>();
 const emit = defineEmits<{
   login: [Login];
+  clearError: [];
   close: [];
   switch: [];
   submit: [{ username: string; password: string }];
@@ -73,6 +74,21 @@ function switchMode() {
   emit("switch");
   nextTick(() => userField.value?.focus({ preventScroll: true }));
 }
+function resetComplete(address: string) {
+  emit("clearError");
+  username.value = address;
+  password.value = "";
+  revealed.value = false;
+  mail.value = undefined;
+  nextTick(() => document.getElementById("pass-secret")?.focus({ preventScroll: true }));
+}
+function login(event: Event) {
+  const form = new FormData(event.currentTarget as HTMLFormElement);
+  emit("submit", {
+    username: String(form.get("username") ?? "").trim(),
+    password: String(form.get("password") ?? ""),
+  });
+}
 </script>
 <template>
   <div class="pass">
@@ -91,17 +107,19 @@ function switchMode() {
         :key="register ? 'register' : mail"
         :purpose="register ? 'register' : mail || 'login'"
         @signup="switchMode"
+        @reset="resetComplete"
         @login="emit('login', $event)"
         @back="register ? switchMode() : (mail = undefined)"
       />
     </div>
-    <form v-else @submit.prevent="emit('submit', { username: username.trim(), password })">
+    <form v-else @submit.prevent="login">
       <div class="mast"><img src="/take-two.svg" alt="" />转场 <span>/</span> 校园通行证</div>
       <h3 :key="String(register)">欢迎回来<i></i></h3>
-      <label for="pass-name">用户名</label>
+      <label for="pass-name">邮箱或用户名</label>
       <div class="line-input">
         <input
           id="pass-name"
+          name="username"
           ref="userField"
           v-model="username"
           required
@@ -109,23 +127,22 @@ function switchMode() {
           autocapitalize="none"
           spellcheck="false"
           autofocus
-          pattern="[A-Za-z0-9_]{3,32}"
-          maxlength="32"
-          title="3–32 位字母、数字或下划线"
-          :placeholder="register ? '3–32 位字母、数字或下划线' : '输入你的用户名'"
+          maxlength="254"
+          placeholder="输入绑定邮箱或注册用户名"
         />
       </div>
       <label for="pass-secret">密码</label>
       <div class="line-input" @focusin="privateField = true" @focusout="privateField = false">
         <input
           id="pass-secret"
+          name="password"
           v-model="password"
           required
           minlength="8"
           maxlength="64"
           :type="revealed ? 'text' : 'password'"
-          :autocomplete="register ? 'new-password' : 'current-password'"
-          :placeholder="register ? '8–64 位英文、数字或符号' : '输入密码'"
+          autocomplete="current-password"
+          placeholder="输入密码"
         />
         <button
           type="button"

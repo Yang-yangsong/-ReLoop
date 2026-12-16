@@ -515,6 +515,7 @@ onMounted(async () => {
       :error="error"
       @close="close"
       @switch="show(panel === 'login' ? 'register' : 'login')"
+        @clear-error="error = ''"
       @submit="auth"
       @login="finishLogin"
     />
@@ -618,6 +619,7 @@ onMounted(async () => {
         <button class="hot" :disabled="working">提交审核</button>
       </form>
       <template v-if="panel === 'account' && user">
+        <p>登录用户名 · {{ user.username }}</p>
         <form class="row" @submit.prevent="profile">
           <input required v-model.trim="nickname" maxlength="32" aria-label="昵称" /><button class="light">
             保存昵称
