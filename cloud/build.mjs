@@ -21,10 +21,8 @@ writeFileSync(
 );
 writeFileSync(
   index,
-  readFileSync(index, "utf8")
-    .replace(/(\/assets\/index-[\w-]+\.(?:js|css))"/g, '$1?v=gif1"')
-    .replace(
-      /<head>(?:<meta name="taketwo-runtime" content="pages">)?/,
-      '<head><meta name="taketwo-runtime" content="pages">',
-    ),
+  readFileSync(index, "utf8").replace(
+    /<head>(?:<meta name="taketwo-runtime" content="pages">)?/,
+    '<head><meta name="taketwo-runtime" content="pages">',
+  ),
 );

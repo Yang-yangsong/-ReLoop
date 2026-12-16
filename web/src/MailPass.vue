@@ -143,6 +143,7 @@ async function verify() {
           :readonly="sending || checking"
           @input="
             sent = false;
+            error = '';
             code = '';
           "
       /></label>
@@ -155,6 +156,7 @@ async function verify() {
           maxlength="64"
           minlength="8"
       /></label>
+      <p v-if="error && !sent" role="alert">{{ error }}</p>
       <HumanCheck
         v-if="!sent"
         :key="nonce"
@@ -203,7 +205,7 @@ async function verify() {
       <small v-if="sent && (purpose === 'register' || purpose === 'reset')"
         >8–64 位，必须包含英文字母和数字，可使用英文符号。</small
       >
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error && sent" role="alert">{{ error }}</p>
       <button class="submit" :disabled="sending || checking || (!sent && (wait > 0 || !challenge))">
         <LoadMark v-if="sending || checking" compact label="处理中" />{{
           sending
@@ -219,7 +221,12 @@ async function verify() {
         <span>→</span>
       </button>
     </form>
-    <button v-if="purpose === 'login'" type="button" class="back" @click="emit('signup')">
+    <button
+      v-if="purpose === 'login' || (purpose === 'reset' && error && !sent)"
+      type="button"
+      class="back"
+      @click="emit('signup')"
+    >
       没有账号？去注册
     </button>
     <button
@@ -319,7 +326,10 @@ button {
   min-height: 32px;
 }
 p[role="alert"] {
-  color: #ba3d15;
+  color: #a6320f;
+  border-left: 3px solid currentColor;
+  padding-left: 9px;
+  line-height: 1.5;
   font-size: 14px;
 }
 </style>

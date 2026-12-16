@@ -104,7 +104,22 @@ await assert.rejects(
   (e) => e.status === 401,
 );
 assert.equal((await call("login", { username: name, password: reset.password })).user.id, first.user.id);
-const other = { ...login, email: "test@example.test" };
+const unknown = "test@example.test";
+const lastSent = message;
+for (const purpose of ["login", "reset"]) {
+  await assert.rejects(
+    call("email/send", { purpose, email: unknown }),
+    (e) => e.status === 400 && e.message.includes("未注册"),
+  );
+}
+await assert.rejects(
+  call("email/send", { ...signup, username: "another" }),
+  (e) => e.status === 409 && e.message.includes("直接登录"),
+);
+assert.equal(message, lastSent);
+assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM mail_codes").get().n, 0);
+sqlite.exec("DELETE FROM limits");
+const other = { ...login, email: signup.email };
 await call("email/send", other);
 sqlite.exec("UPDATE mail_codes SET expires=0");
 await assert.rejects(verify(other));
@@ -117,7 +132,7 @@ for (let i = 0; i < 5; i++)
 await assert.rejects(verify(other));
 expire();
 await call("email/send", other);
-await assert.rejects(verify(other));
+assert.equal((await verify(other)).user.id, first.user.id);
 assert.equal(sqlite.prepare("SELECT count(*) n FROM users").get().n, 1);
 console.log(
   "Mail binding, purpose separation, replay, login, reset, revocation, expiration, attempts and sign-up passed",

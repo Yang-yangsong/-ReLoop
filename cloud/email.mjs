@@ -60,8 +60,6 @@ export async function email(c, env, deliver, verify = verifyHuman) {
     if (purpose === "register") {
       check(!(await one("SELECT 1 FROM users WHERE username=?", username)), 409, "该用户名已被注册");
     }
-    await throttle("mailaddr:" + key, 6, 3600);
-    await throttle("mailbudget", 150, 86400);
     if (purpose === "bind") {
       const self = await one("SELECT digest,salt FROM users WHERE id=?", uid);
       check(
@@ -74,6 +72,17 @@ export async function email(c, env, deliver, verify = verifyHuman) {
       );
       check(!(await one("SELECT 1 FROM mail_accounts WHERE uid=?", uid)), 409, "此账号已绑定邮箱");
     }
+    // 本机校园版使用独立的 MySQL 账号，在本机完成注册状态检查。
+    if (purpose !== "campus") {
+      const bound = await one("SELECT 1 FROM mail_accounts WHERE email=?", address);
+      if (purpose === "login" || purpose === "reset") {
+        check(bound, 400, "该邮箱未注册，请先注册或使用已绑定的邮箱");
+      } else {
+        check(!bound, 409, "该邮箱已绑定账号，请直接登录");
+      }
+    }
+    await throttle("mailaddr:" + key, 6, 3600);
+    await throttle("mailbudget", 150, 86400);
     const digits = new Uint32Array(1);
     do {
       crypto.getRandomValues(digits);
