@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   ArrowLeft,
+  Bell,
+  BellOff,
   ArrowUpRight,
   Mail,
   Search,
@@ -15,6 +17,7 @@ import StickerArt from "./StickerArt.vue";
 import StickerTray from "./StickerTray.vue";
 import { readMessage, type StickerItem } from "./stickers";
 import NoticeFeed from "./NoticeFeed.vue";
+import MailBanner from "./MailBanner.vue";
 import { cloud, session, api, type Item } from "./api";
 import {
   hub,
@@ -27,6 +30,7 @@ import {
   subscribe,
   inbox,
   threads,
+  unread,
   stamp,
   type Chat,
   type Person,
@@ -38,6 +42,23 @@ import Portrait from "./Portrait.vue";
 import LoadMark from "./LoadMark.vue";
 const emit = defineEmits<{ login: []; write: []; sell: []; manage: []; product: [Item]; post: [number] }>();
 const me = computed(() => session.value?.user.id);
+const banner = ref<InstanceType<typeof MailBanner>>();
+const alerts = ref(true);
+const alertKey = computed(() => "take-two-mail-alerts-" + me.value);
+function toggleAlerts() {
+  alerts.value = !alerts.value;
+  localStorage.setItem(alertKey.value, alerts.value ? "on" : "off");
+}
+const drafts = new Map<number, { text: string; roll?: StickerItem; share?: Post }>();
+const readThrough = new Map<number, number>();
+function jumpToMessage(id: number) {
+  if (sending.value) return;
+  if (peer.value && (text.value || roll.value || share.value)) {
+    drafts.set(peer.value, { text: text.value, roll: roll.value, share: share.value });
+  }
+  banner.value?.dismiss();
+  openChat(id);
+}
 const dialog = ref<HTMLDialogElement>(),
   scroll = ref<HTMLElement>(),
   log = ref<HTMLElement>();
@@ -112,6 +133,7 @@ function leave(fn: () => void) {
 function toChat(id: number) {
   openChat(id, hub.value?.share);
 }
+let initialized = false;
 let nonce = "",
   lastDraft = "",
   lookup = 0,
@@ -122,25 +144,44 @@ async function contacts() {
     seq = ++revision;
   const data = await api<Chat[]>(inbox);
   if (owner === me.value && seq === revision) {
+    // A response started before the read receipt may arrive after it.
+    for (const item of data) {
+      if (item.lastId <= (readThrough.get(item.peer) ?? 0)) item.unread = 0;
+    }
+    const previous = new Map(threads.value.map((item) => [item.peer, item]));
+    const incoming =
+      initialized &&
+      data.find((item) => {
+        const old = previous.get(item.peer);
+        return (
+          item.peer !== peer.value && item.lastId > (old?.lastId ?? 0) && item.unread > (old?.unread ?? 0)
+        );
+      });
+    initialized = true;
     threads.value = data;
+    if (incoming) void banner.value?.show(incoming);
     offline.value = false;
   }
   return data[0]?.lastId || 0;
 }
 async function mark() {
-  const view = hub.value,
+  const owner = me.value,
+    target = peer.value,
+    view = hub.value,
     last = history.value.at(-1);
   if (!peer.value || !last || document.hidden || reading === last.id) return;
   if (!history.value.some((m) => m.recipient === me.value && !m.seen)) return;
   reading = last.id;
   try {
-    await api(inbox + "/" + peer.value + "/read?through=" + last.id, "PUT");
+    await api(inbox + "/" + target + "/read?through=" + last.id, "PUT");
+    if (owner !== me.value) return;
+    readThrough.set(target, Math.max(last.id, readThrough.get(target) ?? 0));
+    const row = threads.value.find((c) => c.peer === target);
+    if (row && row.lastId <= last.id) row.unread = 0;
     if (view !== hub.value) return;
     history.value.forEach((m) => {
       if (m.recipient === me.value && m.id <= last.id) m.seen = true;
     });
-    const row = threads.value.find((c) => c.peer === peer.value);
-    if (row && row.lastId <= last.id) row.unread = 0;
   } catch {
     offline.value = true;
   } finally {
@@ -196,6 +237,11 @@ watch(
   me,
   (id, _, cleanup) => {
     close();
+    initialized = false;
+    drafts.clear();
+    readThrough.clear();
+    banner.value?.dismiss();
+    alerts.value = localStorage.getItem(alertKey.value) !== "off";
     threads.value = [];
     offline.value = false;
     revision++;
@@ -244,9 +290,11 @@ watch(hub, async (view) => {
   results.value = [];
   history.value = [];
   tray.value = false;
-  roll.value = undefined;
-  text.value = "";
-  share.value = view?.share;
+  const saved = view?.page === "chat" ? drafts.get(view.id) : undefined;
+  if (saved) drafts.delete(view!.id);
+  roll.value = saved?.roll;
+  text.value = saved?.text ?? "";
+  share.value = view?.share ?? saved?.share;
   more.value = false;
   lastDraft = "";
   if (!view) {
@@ -313,12 +361,17 @@ function enter(e: KeyboardEvent) {
   }
 }
 function visible() {
-  if (!document.hidden) void mark();
+  if (document.hidden) banner.value?.dismiss();
+  else if (me.value) {
+    void mark();
+    void contacts().catch(() => (offline.value = true));
+  }
 }
 onMounted(() => document.addEventListener("visibilitychange", visible));
 onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible));
 </script>
 <template>
+  <MailBanner v-if="me" ref="banner" :peer="peer" :enabled="alerts && !sending" @open="jumpToMessage" />
   <dialog
     ref="dialog"
     class="social"
@@ -329,7 +382,12 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
   >
     <div v-if="hub" class="social-body">
       <div class="social-head">
-        <button v-if="peer" aria-label="返回会话列表" @click="openInbox(share)">
+        <button
+          v-if="peer"
+          :class="{ 'mail-dot': threads.some((t) => t.peer !== peer && t.unread) }"
+          aria-label="返回会话列表"
+          @click="openInbox(share)"
+        >
           <ArrowLeft :size="19" />
         </button>
         <button v-if="peer" class="peer" @click="openProfile(peer)">
@@ -337,7 +395,21 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
         </button>
         <strong v-else>{{ heading }}</strong>
         <LoadMark v-if="busy || sending" compact label="同步中" />
-        <button v-if="me && hub.page === 'profile'" @click="openInbox()" aria-label="打开私信">
+        <button
+          v-if="me && hub.page === 'inbox'"
+          @click="toggleAlerts"
+          aria-label="顶部私信提醒"
+          :aria-pressed="alerts"
+          :title="alerts ? '关闭顶部私信提醒' : '开启顶部私信提醒'"
+        >
+          <component :is="alerts ? Bell : BellOff" :size="19" />
+        </button>
+        <button
+          v-if="me && hub.page === 'profile'"
+          :class="{ 'mail-dot': unread }"
+          @click="openInbox()"
+          aria-label="打开私信"
+        >
           <Mail :size="20" />
         </button>
         <button aria-label="关闭社交窗口" @click="close"><X :size="21" /></button>
@@ -394,7 +466,8 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
                 >{{ row.nickname }}<small>{{ row.content }}</small></span
               >
               <time
-                >{{ stamp(row.createdAt) }}<b v-if="row.unread">{{ row.unread }}</b></time
+                >{{ stamp(row.createdAt)
+                }}<b v-if="row.unread">{{ row.unread > 99 ? "99+" : row.unread }}</b></time
               >
             </button>
             <p v-if="!threads.length && !busy" class="blank">还没有对话，搜索同学开始聊天吧。</p>

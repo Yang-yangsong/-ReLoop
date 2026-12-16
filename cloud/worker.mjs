@@ -15,9 +15,20 @@ const handlers = {
   orderssyy: orders,
 };
 async function dispatch(c, env) {
-  // Avoid holding a database connection while the browser waits for the next cursor.
-  if ((c.route === "GET watch" || c.route === "GET inbox/watch") && c.q.after !== undefined) {
-    if (c.route === "GET inbox/watch") c.auth();
+  // Bound the wait below the client's 15 s timeout. Only check the indexed cursor
+  // between sleeps, and return as soon as a conversation changes.
+  if (c.service === "userssyy" && c.route === "GET inbox/watch" && c.q.after !== undefined) {
+    c.auth();
+    const after = Number(c.q.after);
+    let cursor = await users(c);
+    for (let i = 0; i < 5 && cursor === after; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (c.req.signal.aborted) break;
+      cursor = await users(c);
+    }
+    return cursor;
+  }
+  if (c.route === "GET watch" && c.q.after !== undefined) {
     await new Promise((resolve) => setTimeout(resolve, 1400));
   }
   if (c.route === "GET admin/logs")

@@ -107,7 +107,7 @@ export function subscribe(
         }
         disconnected?.(false);
         retry = 800;
-        const interval = path === forum ? 15000 : hub.value?.page === "chat" ? 3000 : 10000;
+        const interval = path === forum ? 15000 : 1500;
         const delay = interval - (Date.now() - start);
         if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
       } catch {

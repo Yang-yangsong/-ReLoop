@@ -303,8 +303,9 @@
   width: max-content;
   min-width: 18px;
   border-radius: 20px;
-  color: #181d18;
-  background: #ff7941;
+  color: white;
+  background: #cf213a;
+  box-shadow: 0 0 0 2px var(--paper);
   font: bold 12px/18px monospace;
   padding: 0 4px;
   text-align: center;
@@ -476,8 +477,30 @@
 }
 .mail-icon b {
   position: absolute;
-  top: 0;
-  left: 18px;
+  top: 1px;
+  right: -3px;
+}
+.bottom button > span {
+  display: inline-flex;
+}
+.mail-dot {
+  position: relative;
+}
+.mail-dot::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef3044;
+  box-shadow: 0 0 0 2px var(--paper);
+  pointer-events: none;
+}
+.social-head .mail-dot::after {
+  top: 5px;
+  right: 3px;
 }
 @media (max-width: 1100px) and (min-width: 721px) {
   .top .bar:has(.mail-icon) {

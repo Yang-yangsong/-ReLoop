@@ -398,7 +398,13 @@ onMounted(async () => {
       <button v-if="isAdmin" class="admin-key" @click="openDesk" aria-label="进入管理台" title="进入管理台">
         <ShieldCheck :size="19" /><span>管理台</span>
       </button>
-      <button class="mail-icon" v-if="user" @click="openInbox()" aria-label="私信列表">
+      <button
+        class="mail-icon"
+        v-if="user"
+        @click="openInbox()"
+        aria-label="私信列表"
+        :aria-description="unread ? unread + ' 条未读私信' : undefined"
+      >
         <Mail :size="20" /><b v-if="unread">{{ unread > 99 ? "99+" : unread }}</b>
       </button>
       <button
@@ -496,7 +502,9 @@ onMounted(async () => {
     ><button @click="jump('forum')"><MessageCircle />论坛</button>
     <button class="add" @click="sell()"><Plus />发布</button>
     <button @click="orders"><ShoppingBag />订单</button
-    ><button @click="user ? openProfile(user.id) : go('account')"><UserRound />我的</button>
+    ><button @click="user ? openProfile(user.id) : go('account')">
+      <span :class="{ 'mail-dot': user && unread }"><UserRound /></span>我的
+    </button>
   </nav>
   <dialog
     ref="modal"

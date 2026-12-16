@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
             <button @click="rotate(1.4)" aria-label="旋转模型"><Rotate3d :size="17" />拖动旋转</button>
             <button @click="reset" aria-label="复位"><RotateCcw :size="15" /></button>
           </div>
-          <div class="part" v-if="opened">
+          <div class="part" v-if="opened && active">
             <span />{{ String((at % slides.length) + 1).padStart(2, "0") }} / {{ issue[10] }}
           </div>
         </div>
