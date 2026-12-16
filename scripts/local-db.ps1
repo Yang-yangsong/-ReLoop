@@ -21,6 +21,7 @@ try {
     "GRANT SELECT, INSERT, UPDATE, DELETE ON $db.* TO '$db'@'localhost';"
   }
   $sql+=Get-Content database/schema.sql -Raw -Encoding utf8
+  $sql+=Get-Content database/mail.sql -Raw -Encoding utf8
   $sql+=Get-Content database/collection.sql -Raw -Encoding utf8
   $sql+=Get-Content database/textbooks.sql -Raw -Encoding utf8
   $sql+=Get-Content database/forum.sql -Raw -Encoding utf8

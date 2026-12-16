@@ -1,4 +1,5 @@
 import { ref } from "vue";
+export const cloud = !!document.querySelector('meta[name="taketwo-runtime"][content="pages"]');
 export const U = "/api/userssyy",
   P = "/api/productssyy",
   C = "/api/categoriessyy",
@@ -9,6 +10,10 @@ export type User = {
   username: string;
   role: "ADMIN" | "USER";
   enabled: boolean;
+  createdAt?: string;
+  member?: number;
+  mutedUntil?: number;
+  bannedUntil?: number;
 };
 export type Login = { token: string; user: User };
 export type Item = {
@@ -22,6 +27,7 @@ export type Item = {
   quality: string;
   sellerId: number;
   status: string;
+  recommended?: number;
 };
 export type Trade = {
   id: string;

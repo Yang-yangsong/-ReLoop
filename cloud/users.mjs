@@ -1,4 +1,5 @@
-import { check, found, permit, changed, id, str, flag, derive, hash, upload, photo } from "./core.mjs";
+import { session } from "./email.mjs";
+import { check, found, permit, changed, id, str, flag, derive, upload, photo } from "./core.mjs";
 const fields = "id,username,nickname,role,enabled";
 const view = (u) => ({ ...u, enabled: !!u.enabled });
 const profile = `SELECT id,nickname,bio,revision,
@@ -12,7 +13,7 @@ export async function users(c) {
   const get = async (target) => view(found(await one("SELECT " + fields + " FROM users WHERE id=?", target)));
   const detail = async (target) =>
     person(found(await one(profile + " WHERE id=? AND enabled=1", uid, target)));
-  if (route === "POST login" || route === "POST register") {
+  if (route === "POST login") {
     const { username, password } = b;
     check(
       typeof username === "string" &&
@@ -25,32 +26,13 @@ export async function users(c) {
       400,
       "请使用 3–32 位字母、数字或下划线作为账号，密码 8–64 位",
     );
-    if (path === "register") {
-      const salt = crypto.randomUUID();
-      const row = await one(
-        "INSERT INTO users(username,nickname,salt,digest) VALUES(?,?,?,?) ON CONFLICT(username) DO NOTHING RETURNING " +
-          fields,
-        username,
-        str(b.nickname || username, 32),
-        salt,
-        await derive(password, salt),
-      );
-      check(row, 409, "该用户名已被注册");
-      return null;
-    }
     const row = await one("SELECT id,salt,digest,enabled FROM users WHERE username=?", username);
     const candidate = await derive(password, row?.salt || crypto.randomUUID());
     check(candidate === row?.digest, 401, "账号或密码不正确");
     permit(row.enabled);
-    const token = await hash(crypto.randomUUID() + crypto.randomUUID());
-    await run("INSERT INTO sessions VALUES(?,?,unixepoch()+7200)", await hash(token), row.id);
-    return { token, user: await get(row.id) };
+    return session(c, row.id);
   }
-  if (route === "GET admin/summary")
-    return one(
-      "SELECT count(*) total,count(*) FILTER(WHERE enabled=0) disabled,count(*) FILTER(WHERE date(createdAt)=date('now','+8 hours')) today FROM users",
-    );
-  if (route === "GET admin/search" || route === "GET ") {
+  if (route === "GET ") {
     auth(true);
     return (
       await all(
@@ -130,7 +112,8 @@ export async function users(c) {
           uid,
         )
       ).cursor;
-    if (route === "GET inbox")
+    if (route === "GET inbox") {
+      await run("INSERT OR IGNORE INTO signins VALUES(date('now','+8 hours'),?)", uid);
       return all(
         `WITH recent AS (
    SELECT CASE WHEN sender=? THEN recipient ELSE sender END peer,max(id) lastId,
@@ -142,6 +125,7 @@ export async function users(c) {
         uid,
         uid,
       );
+    }
     const peer = id(t);
     check(peer !== uid);
     const msg = "id,sender,recipient,content,postId,createdAt,seen";

@@ -1,7 +1,17 @@
 import { computed, ref, watch, onBeforeUnmount } from "vue";
-import { api, session, U, P, O, labels, type User, type Item, type Trade } from "./api";
+import { cloud, api, session, U, P, O, labels, type User, type Item, type Trade } from "./api";
 import { forum, type Post } from "./social";
-import { LayoutDashboard, Boxes, Users, MessagesSquare, Flag, ReceiptText, History } from "lucide-vue-next";
+import {
+  Megaphone,
+  MessageSquareText,
+  LayoutDashboard,
+  Boxes,
+  Users,
+  MessagesSquare,
+  Flag,
+  ReceiptText,
+  History,
+} from "lucide-vue-next";
 
 export const sections = {
   overview: { name: "运营总览", icon: LayoutDashboard, filters: [], hint: "" },
@@ -14,7 +24,7 @@ export const sections = {
   users: {
     name: "用户管理",
     icon: Users,
-    filters: ["", "ACTIVE", "DISABLED", "ADMIN"],
+    filters: ["", "TODAY", "ACTIVE", "DISABLED", ...(cloud ? ["MUTED"] : []), "ADMIN"],
     hint: "用户名、昵称或用户编号",
   },
   posts: {
@@ -23,6 +33,13 @@ export const sections = {
     filters: ["", "问答", "求购", "分享"],
     hint: "标题、作者或帖子编号",
   },
+  comments: {
+    name: "评论管理",
+    icon: MessageSquareText,
+    filters: ["", "COMMENT", "REPLY"],
+    hint: "评论、作者或来源标题",
+  },
+  bulletins: { name: "全站公告", icon: Megaphone, filters: [], hint: "公告标题或正文" },
   reports: {
     name: "举报处理",
     icon: Flag,
@@ -64,7 +81,24 @@ type TradeStats = {
   days: Day[];
 };
 type Data = { pending: number; listed: number; posts: number; reports: number };
-type Members = { total: number; disabled: number; today: number };
+export type ModeratedEntry = {
+  id: number;
+  title: string;
+  content: string;
+  kind?: "COMMENT" | "REPLY";
+  author?: string;
+  authorId?: number;
+  parent?: number;
+  createdAt: string;
+};
+export type Members = {
+  days?: { day: string; joined: number; active: number; tracked: number }[];
+  latest?: { id: number; nickname: string; createdAt: string }[];
+  hot?: { name: string; count: number }[];
+  total: number;
+  disabled: number;
+  today: number;
+};
 type Event = {
   id: number;
   actor: number;
@@ -77,6 +111,22 @@ type Event = {
 const translations: Record<string, string> = {
   ...labels,
   "": "全部",
+  TODAY: "今日新增",
+  MUTED: "禁言中",
+  COMMENT: "商品留言",
+  REPLY: "帖子回复",
+  WARN: "警告",
+  MUTE: "限时禁言",
+  BAN: "限时停用",
+  RESTORE: "解除限制",
+  PUBLISH: "发布公告",
+  RECALL: "撤回公告",
+  PIN: "置顶帖子",
+  UNPIN: "取消置顶",
+  FEATURE: "精选帖子",
+  UNFEATURE: "取消精选",
+  RECOMMEND: "推荐商品",
+  UNRECOMMEND: "取消推荐",
   ACTIVE: "正常",
   DISABLED: "已停用",
   ADMIN: "管理员",
@@ -110,7 +160,8 @@ export function useDesk() {
   const board = ref<Data>(),
     members = ref<Members>(),
     sales = ref<TradeStats>();
-  const goods = ref<Item[]>([]),
+  const entries = ref<ModeratedEntry[]>([]),
+    goods = ref<Item[]>([]),
     users = ref<User[]>([]),
     posts = ref<Post[]>([]),
     reports = ref<Report[]>([]),
@@ -172,6 +223,7 @@ export function useDesk() {
     busy.value = true;
     more.value = false;
     if (!append) {
+      entries.value = [];
       goods.value = [];
       users.value = [];
       posts.value = [];
@@ -182,26 +234,32 @@ export function useDesk() {
     const key = section.value;
     const params = new URLSearchParams({ page: String(page.value), q: query.value, state: state.value });
     const route =
-      key === "overview" || key === "goods"
-        ? P + "/admin/goods?" + params
-        : key === "users"
-          ? U + "/admin/search?" + params
-          : key === "orders"
-            ? O + "/admin/search?" + params
-            : key === "posts"
-              ? P + "/admin/posts?" + params + "&topic=" + encodeURIComponent(state.value)
-              : P + "/admin/reports?" + params;
+      key === "comments" || key === "bulletins"
+        ? U + "/admin/" + key + "?" + params
+        : key === "overview" || key === "goods"
+          ? P + "/admin/goods?" + params
+          : key === "users"
+            ? U + "/admin/search?" + params
+            : key === "orders"
+              ? O + "/admin/search?" + params
+              : key === "posts"
+                ? P + "/admin/posts?" + params + "&topic=" + encodeURIComponent(state.value)
+                : P + "/admin/reports?" + params;
     try {
       const sum = refresh || !board.value ? summary(n) : Promise.resolve();
       if (key === "logs") {
         await Promise.all([sum, records(n, append)]);
         return;
       }
-      const [rows] = await Promise.all([api<(Item | User | Post | Report | Trade)[]>(route), sum]);
+      const [rows] = await Promise.all([
+        api<(Item | User | Post | Report | Trade | ModeratedEntry)[]>(route),
+        sum,
+      ]);
       if (n !== seq) return;
       const data = rows.slice(0, 12);
       more.value = rows.length > 12;
-      if (key === "users") users.value = data as User[];
+      if (key === "comments" || key === "bulletins") entries.value = data as ModeratedEntry[];
+      else if (key === "users") users.value = data as User[];
       else if (key === "orders") orders.value = data as Trade[];
       else if (key === "posts") posts.value = data as Post[];
       else if (key === "reports") reports.value = data as Report[];
@@ -241,6 +299,7 @@ export function useDesk() {
         board.value = undefined;
         members.value = undefined;
         sales.value = undefined;
+        entries.value = [];
         goods.value = [];
         posts.value = [];
         users.value = [];
@@ -267,6 +326,7 @@ export function useDesk() {
     board,
     members,
     sales,
+    entries,
     goods,
     users,
     posts,

@@ -136,10 +136,44 @@ html.night {
   background: var(--field);
   color: var(--muted);
 }
-.night input::placeholder,
-.night textarea::placeholder {
-  color: #bbc5cd;
+/* 编辑区也包括挂载到 body 的对话框。滑块和上传控件保留原样。 */
+html.night :is(input:not([hidden], [type="hidden"], [type="file"], [type="range"], [type="checkbox"], [type="radio"]), textarea, select) {
+  color-scheme: dark;
+  color: var(--ink);
+  caret-color: var(--accent);
+  border-color: #8594a1;
+  background-color: var(--field);
+}
+html.night select option {
+  color: var(--ink);
+  background: var(--field);
+}
+html.night body :is(input, textarea)::placeholder {
+  color: var(--muted);
+  -webkit-text-fill-color: currentColor;
   opacity: 1;
+}
+html.night :is(input, textarea):is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: inset 0 0 0 1000px var(--field);
+}
+html.night :is(input, textarea)::selection {
+  background: #92502e;
+  color: var(--ink);
+}
+html.night :is(.search, .post-search, .notices form, .compose, .lookup, .line-input, .desk-search) :is(input, textarea) {
+  background: transparent;
+  outline: none;
+}
+html.night :is(.top .search, .post-search, .notices form, .compose, .lookup, .desk-search):focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+html.night :is(.sheet, .mail-pass, .profile-edit, .flag-modal, .control) :is(input:not([type="range"]), textarea, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+html.night .control .desk-search input:focus-visible {
+  outline: none;
 }
 .night .logo,
 .night .bottom button,
@@ -275,11 +309,6 @@ html.night {
   background: var(--panel);
   color: var(--ink);
 }
-.night .sheet :is(input:not([hidden]), textarea, select) {
-  color: var(--ink);
-  background: var(--field);
-  border-color: #7c8a96;
-}
 .night .sheet .error,
 .night .error,
 .night .purchase p {
@@ -311,9 +340,32 @@ html.night {
 .night .transport span {
   color: #514d44;
 }
-.night .pass {
+html.night .pass {
   --cream: var(--panel);
   color: var(--ink);
+}
+.night .pass .mail-links button,
+.night .mail-pass .back,
+.night .mail-pass .code-line button,
+.night .discussion :is(.relay button, .byline):hover {
+  color: var(--accent);
+}
+.night .mail-pass :is(small, .bound) {
+  color: var(--muted);
+  opacity: 1;
+}
+.night .mail-pass [role="alert"] {
+  color: #ffb491;
+}
+.night .mail-pass .submit:disabled,
+.night .mail-pass .code-line button:disabled {
+  background: var(--field);
+  color: var(--muted);
+  opacity: 1;
+}
+.night .mail-pass .submit:hover:not(:disabled),
+.night .pass .admit:hover {
+  background: #ffb787;
 }
 .night .pass .switch b,
 .night .pass .line-input button,
@@ -321,6 +373,7 @@ html.night {
 .night .paper .save[aria-pressed="true"] {
   color: var(--accent);
 }
+.night .mail-pass .submit,
 .night .pass .admit {
   background: #ffd1a4;
   color: #271c11;

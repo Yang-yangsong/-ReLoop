@@ -66,7 +66,7 @@ class SecurityConfig {
           })
           .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error")
           .permitAll()
-          .requestMatchers(HttpMethod.POST, "/api/userssyy/register", "/api/userssyy/login")
+          .requestMatchers(HttpMethod.POST, "/api/userssyy/register", "/api/userssyy/login", "/api/userssyy/email/send")
           .permitAll()
           .requestMatchers(
             HttpMethod.GET,

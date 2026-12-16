@@ -73,7 +73,9 @@ async function moderation(c) {
   if (route === "GET admin/goods") {
     const filter = q.state || "PENDING";
     return all(
-      select +
+      "SELECT " +
+        fields +
+        ", EXISTS(SELECT 1 FROM picks WHERE kind='RECOMMEND' AND target=products.id) recommended FROM products " +
         "WHERE status<>'DELETED' AND (?='' OR status=?) AND (instr(lower(name),lower(?)) OR id=?) ORDER BY id DESC LIMIT 13 OFFSET ?",
       filter,
       filter,

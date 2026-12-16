@@ -863,3 +863,7 @@ dialog.item-dialog::backdrop {
     display: none;
   }
 }
+
+.account-mail{padding:16px 0;border-block:1px solid var(--line);margin:15px 0}
+.account-mail summary{cursor:pointer;font-weight:700}
+.account-mail[open] summary{margin-bottom:18px}

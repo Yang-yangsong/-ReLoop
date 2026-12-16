@@ -16,6 +16,8 @@ export type Person = {
 export type Entry = { id: number; authorId: number; author: string; content: string; createdAt: string };
 export type Post = Entry & {
   title: string;
+  pinned?: number;
+  featured?: number;
   topic: string;
   replies: number;
   likes: number;
@@ -89,7 +91,7 @@ export function subscribe(
     let retry = 800;
     while (!signal.aborted) {
       if (document.hidden) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        await new Promise((resolve) => setTimeout(resolve, 1500));
         continue;
       }
       const start = Date.now();
@@ -104,7 +106,7 @@ export function subscribe(
         retry = 800;
         const interval = path === forum ? 15000 : hub.value?.page === "chat" ? 3000 : 10000;
         const delay = interval - (Date.now() - start);
-        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
       } catch {
         if (signal.aborted) return;
         disconnected?.(true);

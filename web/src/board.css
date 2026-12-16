@@ -580,3 +580,70 @@
     min-width: 32px;
   }
 }
+
+.thread-toolbar {
+  gap: 12px;
+  scroll-margin-top: 12px;
+}
+.thread-toolbar:focus {
+  outline: none;
+}
+.post-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  background: var(--field, #eae9e2);
+  padding: 0 6px 0 14px;
+  border-radius: 8px;
+  width: clamp(235px, 27vw, 375px);
+}
+.post-search:focus-within {
+  box-shadow: 0 0 0 2px var(--orange);
+}
+.post-search input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+  height: 42px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.post-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.post-search input::placeholder {
+  color: var(--muted, #655f57);
+}
+.thread-toolbar .post-search button {
+  padding: 0;
+  width: 34px;
+  flex: none;
+}
+.post-count {
+  font-size: 13px;
+  color: var(--muted, #645f55);
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.post-count button {
+  margin-left: 12px;
+  border-bottom: 1px solid var(--orange);
+}
+@media (max-width: 845px) {
+  .thread-toolbar {
+    flex-wrap: wrap;
+    gap: 10px 0;
+  }
+  .post-search {
+    order: 3;
+    width: 100%;
+  }
+  .post-search input {
+    font-size: 16px;
+  }
+}

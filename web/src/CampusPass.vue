@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MailPass from "./MailPass.vue";
+import { cloud, type Login } from "./api";
+const mail = ref<"login" | "reset">();
 import LoadMark from "./LoadMark.vue";
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { ArrowRight, Eye, EyeOff, X, Aperture } from "lucide-vue-next";
@@ -6,7 +9,12 @@ import { turntable } from "./turntable";
 import { motion } from "./motion";
 
 defineProps<{ register: boolean; working: boolean; error: string }>();
-const emit = defineEmits<{ close: []; switch: []; submit: [{ username: string; password: string }] }>();
+const emit = defineEmits<{
+  login: [Login];
+  close: [];
+  switch: [];
+  submit: [{ username: string; password: string }];
+}>();
 const username = ref(""),
   password = ref(""),
   revealed = ref(false),
@@ -59,6 +67,7 @@ onBeforeUnmount(() => {
   reel?.dispose();
 });
 function switchMode() {
+  mail.value = undefined;
   password.value = "";
   revealed.value = false;
   emit("switch");
@@ -77,9 +86,18 @@ function switchMode() {
       </div>
       <div class="imprint"><Aperture :size="21" /> CAMPUS PASS <span>35 MM</span></div>
     </div>
-    <form @submit.prevent="emit('submit', { username: username.trim(), password })">
+    <div class="mail-mode" v-if="register || mail">
+      <MailPass
+        :key="register ? 'register' : mail"
+        :purpose="register ? 'register' : mail || 'login'"
+        @signup="switchMode"
+        @login="emit('login', $event)"
+        @back="register ? switchMode() : (mail = undefined)"
+      />
+    </div>
+    <form v-else @submit.prevent="emit('submit', { username: username.trim(), password })">
       <div class="mast"><img src="/take-two.svg" alt="" />转场 <span>/</span> 校园通行证</div>
-      <h3 :key="String(register)">{{ register ? "加入转场" : "欢迎回来" }}<i></i></h3>
+      <h3 :key="String(register)">欢迎回来<i></i></h3>
       <label for="pass-name">用户名</label>
       <div class="line-input">
         <input
@@ -120,10 +138,33 @@ function switchMode() {
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="admit" :disabled="working">
-        {{ working ? "正在处理…" : register ? "注册并登录" : "登录" }}
+        {{ working ? "正在处理…" : "登录" }}
         <LoadMark v-if="working" compact label="正在验证账号" class="login-wait" />
         <ArrowRight v-else :size="22" />
       </button>
+      <div v-if="cloud" class="mail-links">
+        <button
+          type="button"
+          :disabled="working"
+          @click="
+            password = '';
+            mail = 'login';
+          "
+        >
+          邮箱验证码登录
+        </button>
+        <button
+          v-if="!register"
+          type="button"
+          :disabled="working"
+          @click="
+            password = '';
+            mail = 'reset';
+          "
+        >
+          忘记密码？
+        </button>
+      </div>
       <button
         class="switch"
         type="button"
@@ -257,6 +298,7 @@ function switchMode() {
   margin-left: auto;
   font-size: 3.2cqw;
 }
+.mail-mode,
 form {
   position: relative;
   background: var(--cream);
@@ -441,6 +483,7 @@ input::placeholder {
   .imprint {
     display: none;
   }
+  .mail-mode,
   form {
     padding: 24px 8% 19px;
   }
@@ -474,5 +517,17 @@ input::placeholder {
   .switch {
     margin-top: 9px;
   }
+}
+.mail-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 10px;
+}
+.mail-links button {
+  color: #993819;
+  font-size: 14px;
+  min-height: 38px;
+  font-weight: 650;
 }
 </style>

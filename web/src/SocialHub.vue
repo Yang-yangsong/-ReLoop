@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ArrowLeft, ArrowUpRight, Mail, Search, Send, X, Newspaper } from "lucide-vue-next";
-import { session, api, type Item } from "./api";
+import NoticeFeed from "./NoticeFeed.vue";
+import { cloud, session, api, type Item } from "./api";
 import {
   hub,
   openInbox,
@@ -301,6 +302,7 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", visible))
         <p role="alert" v-if="error">{{ error }}</p>
         <p role="status" v-if="offline" class="offline">连接中断，正在重新同步…</p>
         <div v-if="!peer" class="social-scroll mailbox" ref="scroll">
+          <NoticeFeed v-if="cloud && !share" />
           <div v-if="share" class="quote"><Newspaper :size="18" /> {{ share.title }}</div>
           <form class="lookup" @submit.prevent="search()">
             <input

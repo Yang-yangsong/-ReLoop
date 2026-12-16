@@ -18,7 +18,10 @@ import {
   Flag,
 } from "lucide-vue-next";
 import { api, P, U, session, setLogin, price, photo, colors, type Item, type Login, type User } from "./api";
-import { useDesk, word, date, sections, endpoint, type Report } from "./desk";
+import { cloud } from "./api";
+import MemberStats from "./MemberStats.vue";
+import MemberFile from "./MemberFile.vue";
+import { type ModeratedEntry, useDesk, word, date, sections, endpoint, type Report } from "./desk";
 import { images, type Post } from "./social";
 import { night, toggleNight } from "./theme";
 import Portrait from "./Portrait.vue";
@@ -33,6 +36,7 @@ const {
   board,
   members,
   sales,
+  entries,
   goods,
   users,
   posts,
@@ -60,6 +64,7 @@ const username = ref("admin"),
 const module = computed(() => sections[section.value]);
 const total = computed(
   () =>
+    entries.value.length +
     goods.value.length +
     users.value.length +
     orders.value.length +
@@ -138,8 +143,69 @@ const focus = ref<Item>(),
   article = ref<Post>(),
   report = ref<Report>(),
   photoIndex = ref(0);
+const file = ref<User>(),
+  bulletin = ref(""),
+  text = ref("");
+const listSections = Object.entries(sections).filter(
+  ([key]) => cloud || !["comments", "bulletins"].includes(key),
+) as [keyof typeof sections, (typeof sections)[keyof typeof sections]][];
+function openFile(u: User) {
+  reset();
+  file.value = u;
+  modal.value?.showModal();
+}
+function saved() {
+  close();
+  inform("已更新账号并发送通知");
+  void load(true);
+}
+function ruleDate(n?: number) {
+  if (!n || n * 1000 <= Date.now()) return "";
+  return new Date(n * 1000 + 28800000).toISOString().slice(0, 16).replace("T", " ");
+}
+function erase(e: ModeratedEntry) {
+  const path =
+    e.kind === "COMMENT"
+      ? P + "/" + e.parent + "/comments/" + e.id
+      : e.kind === "REPLY"
+        ? endpoint + "/" + e.parent + "/replies/" + e.id
+        : U + "/admin/bulletins?id=" + e.id;
+  ask({
+    path,
+    method: "DELETE",
+    title: e.kind ? "移除评论" : "撤回公告",
+    info: e.content,
+    data: (reason) => ({ reason }),
+  });
+}
+function mark(kind: string, target: number, current?: number) {
+  void perform(
+    {
+      title: word((current ? "UN" : "") + kind),
+      path: U + "/admin/pick",
+      info: "",
+      data: () => ({ kind, target, on: !current }),
+    },
+    "",
+  );
+}
+async function publish() {
+  if (working.value || !bulletin.value || !text.value) return;
+  working.value = true;
+  try {
+    await api(U + "/admin/bulletins", "POST", { title: bulletin.value, content: text.value });
+    bulletin.value = text.value = "";
+    inform("公告已发布");
+    go("bulletins");
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    working.value = false;
+  }
+}
 let request = 0;
 function reset() {
+  file.value = undefined;
   request++;
   task.value = undefined;
   reason.value = "";
@@ -277,6 +343,16 @@ function returnFromTask() {
 const eventTarget = (action: string) =>
   (
     ({
+      WARN: "用户",
+      BAN: "用户",
+      MUTE: "用户",
+      RESTORE: "用户",
+      PIN: "帖子",
+      FEATURE: "帖子",
+      UNPIN: "帖子",
+      UNFEATURE: "帖子",
+      PUBLISH: "公告",
+      RECALL: "公告",
       DISABLE: "用户",
       ENABLE: "用户",
       DELETE_POST: "帖子",
@@ -332,7 +408,7 @@ const eventTarget = (action: string) =>
         <div class="desk-label"><i></i>市集管理</div>
         <nav ref="rail" aria-label="后台栏目">
           <button
-            v-for="(entry, key) in sections"
+            v-for="[key, entry] in listSections"
             :key="key"
             @click="go(key)"
             :aria-current="section === key ? 'page' : undefined"
@@ -377,6 +453,12 @@ const eventTarget = (action: string) =>
             ><small>{{ c.meta }}</small>
           </button>
         </div>
+        <MemberStats
+          v-if="section === 'overview' && members?.days"
+          :data="members"
+          @today="go('users', 'TODAY')"
+          @user="(id) => go('users', '', String(id))"
+        />
         <section class="trade-chart" v-if="(section === 'overview' || section === 'orders') && sales">
           <div class="trade-meta">
             <div><span>累计成交金额</span><small>模拟交易</small></div>
@@ -416,6 +498,13 @@ const eventTarget = (action: string) =>
             </div>
           </div>
         </section>
+        <form class="bulletin-form" v-if="section === 'bulletins'" @submit.prevent="publish">
+          <h3>发布全站公告</h3>
+          <small>所有已登录用户都可在信封图标下的「系统通知」查看。</small>
+          <input required v-model.trim="bulletin" placeholder="公告标题" maxlength="60" />
+          <textarea required v-model.trim="text" placeholder="公告内容" rows="3" maxlength="800"></textarea>
+          <button class="solid" :disabled="working || !bulletin || !text">发布公告</button>
+        </form>
         <div class="desk-list">
           <div v-if="section === 'overview'" class="overview-head">
             <h3>
@@ -470,6 +559,11 @@ const eventTarget = (action: string) =>
                 >
                 <template v-else
                   ><button @click="show(p)">查看详情</button
+                  ><button
+                    v-if="cloud && p.status === 'ON_SALE'"
+                    @click="mark('RECOMMEND', p.id, p.recommended)"
+                  >
+                    {{ p.recommended ? "取消推荐" : "推荐" }}</button
                   ><button v-if="p.status === 'ON_SALE'" @click="withdraw(p)">下架</button></template
                 >
               </div>
@@ -484,11 +578,26 @@ const eventTarget = (action: string) =>
                   :revision="u.enabled ? undefined : 0"
                   :size="40"
                 /><span
-                  >{{ u.nickname }}<small>#{{ u.id }}　@{{ u.username }}</small></span
+                  >{{ u.nickname }}<small>#{{ u.id }}　@{{ u.username }}</small
+                  ><small v-if="u.createdAt"
+                    >{{ u.member === 0 && u.role !== "ADMIN" ? "样例创建" : "注册" }} ·
+                    {{ date(u.createdAt) }}</small
+                  ></span
                 >
               </div>
-              <b>{{ u.role === "ADMIN" ? "管理员" : u.enabled ? "正常" : "已停用" }}</b>
+              <b>{{
+                u.role === "ADMIN"
+                  ? "管理员"
+                  : !u.enabled
+                    ? "已停用"
+                    : ruleDate(u.bannedUntil)
+                      ? "停用至 " + ruleDate(u.bannedUntil)
+                      : ruleDate(u.mutedUntil)
+                        ? "禁言至 " + ruleDate(u.mutedUntil)
+                        : "正常"
+              }}</b>
               <div class="row-tools">
+                <button v-if="cloud" @click="openFile(u)">用户档案</button>
                 <button v-if="u.role !== 'ADMIN'" @click="changeUser(u)">
                   {{ u.enabled ? "停用" : "启用" }}</button><ShieldCheck v-else :size="17" />
               </div>
@@ -503,7 +612,29 @@ const eventTarget = (action: string) =>
               </button>
               <b>{{ p.replies }} 回复</b>
               <div class="row-tools">
+                <button v-if="cloud" @click="mark('PIN', p.id, p.pinned)">
+                  {{ p.pinned ? "取消置顶" : "置顶" }}
+                </button>
+                <button v-if="cloud" @click="mark('FEATURE', p.id, p.featured)">
+                  {{ p.featured ? "取消精选" : "精选" }}
+                </button>
                 <button @click="show(undefined, p)">查看全文</button><button @click="remove(p)">删除</button>
+              </div>
+            </div>
+          </template>
+          <template v-if="section === 'comments' || section === 'bulletins'">
+            <div class="desk-row" v-for="e in entries" :key="(e.kind || 'notice') + e.id">
+              <div class="entry-copy">
+                <small
+                  >{{ e.kind ? word(e.kind) + " · " + e.author + " #" + e.authorId + " / " : ""
+                  }}{{ e.title }}</small
+                >
+                <p>{{ e.content }}</p>
+                <small>{{ date(e.createdAt) }}</small>
+              </div>
+              <b></b>
+              <div class="row-tools">
+                <button @click="erase(e)">{{ e.kind ? "移除评论" : "撤回公告" }}</button>
               </div>
             </div>
           </template>
@@ -580,7 +711,8 @@ const eventTarget = (action: string) =>
           <small>TAKE TWO　 /　 REVIEW</small
           ><button aria-label="关闭核查" @click="close"><X :size="20" /></button>
         </div>
-        <form v-if="task" @submit.prevent="perform(task, reason.trim())">
+        <MemberFile v-if="file" :user="file" @done="saved" />
+        <form v-else-if="task" @submit.prevent="perform(task, reason.trim())">
           <h2>{{ task.title }}</h2>
           <p>{{ task.info }}</p>
           <label

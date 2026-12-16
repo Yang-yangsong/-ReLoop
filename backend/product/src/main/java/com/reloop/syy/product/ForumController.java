@@ -60,6 +60,23 @@ class ForumController {
     return ok(db.list(topic, before, viewer(principal), author));
   }
 
+  record Page(List<ForumMapper.Post> items, long total) {}
+
+  @GetMapping("/page")
+  @Operation(summary = "按标题、正文、作者和话题分页搜索帖子")
+  @org.springframework.transaction.annotation.Transactional(readOnly = true)
+  public Api<Page> page(
+    @RequestParam(required = false) String topic,
+    @RequestParam(defaultValue = "") String q,
+    @RequestParam(defaultValue = "1") int page,
+    @AuthenticationPrincipal Jwt principal
+  ) {
+    require(page > 0 && page <= 100000 && q.length() <= 100, 400, "搜索或页码无效");
+    require(topic == null || List.of("分享", "问答", "求购").contains(topic), 400, "话题无效");
+    String term = q.strip();
+    return ok(new Page(db.page(topic, term, viewer(principal), (page - 1) * 12), db.count(topic, term)));
+  }
+
   @GetMapping("/watch")
   public DeferredResult<Api<Long>> watch(@RequestParam long after) {
     return updates.events.watch(0, after, db::head);

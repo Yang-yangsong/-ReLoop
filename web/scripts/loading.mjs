@@ -58,7 +58,7 @@ try {
       "#market",
       "page",
     );
-    await hold("**/api/forumsyy?*", () => p.getByLabel("刷新论坛").click(), ".thread-toolbar", "forum");
+    await hold("**/api/forumsyy/page?*", () => p.getByLabel("刷新论坛").click(), ".thread-toolbar", "forum");
     await hold("**/api/forumsyy/*", () => at(".thread .title").first().click(), ".board dialog", "post");
     await p.keyboard.press("Escape");
     await p.goto(base + "#books");

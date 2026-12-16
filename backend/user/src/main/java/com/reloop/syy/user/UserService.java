@@ -43,14 +43,17 @@ class UserService implements ApplicationRunner {
     users.edit(id, nickname);
   }
 
-  void register(String username, String password, String nick) {
+  @org.springframework.transaction.annotation.Transactional
+  public void register(String username, String password, String nick, String email) {
     require(!username.equalsIgnoreCase("admin"), 409, "用户名已占用");
+    require(password.matches("(?=.*[A-Za-z])(?=.*[0-9])[ -~]{8,64}"), 400, "密码须同时包含字母和数字");
     users.create(
       username,
       nick == null || nick.isBlank() ? username : nick.strip(),
       hash.encode(password),
       "USER"
     );
+    require(users.bindEmail(username, email.toLowerCase(java.util.Locale.ROOT)) == 1, 409, "邮箱绑定失败");
   }
 
   record Login(String token, UserMapper.User user) {}

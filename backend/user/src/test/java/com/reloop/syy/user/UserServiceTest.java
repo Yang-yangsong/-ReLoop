@@ -15,18 +15,19 @@ class UserServiceTest {
 
   @Test
   void administratorNameReserved() {
-    assertThrows(ResponseStatusException.class, () -> service.register("ADMIN", "password", "admin"));
+    assertThrows(ResponseStatusException.class, () -> service.register("ADMIN", "password1", "admin", "a@example.test"));
     verifyNoInteractions(users);
   }
 
   @Test
   void passwordNeverStoredAsPlainText() {
-    service.register("sample", "test-input", "同学");
+    when(users.bindEmail("sample","a@example.test")).thenReturn(1);
+    service.register("sample", "test-input1", "同学", "a@example.test");
     verify(users).create(
       eq("sample"),
       eq("同学"),
       argThat(
-        value -> !value.equals("test-input") && new BCryptPasswordEncoder().matches("test-input", value)
+        value -> !value.equals("test-input1") && new BCryptPasswordEncoder().matches("test-input1", value)
       ),
       eq("USER")
     );

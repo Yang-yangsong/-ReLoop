@@ -1,3 +1,6 @@
+import { community } from "./community.mjs";
+import { email } from "./email.mjs";
+import { deliver } from "./smtp.mjs";
 import { context } from "./core.mjs";
 import { users } from "./users.mjs";
 import { products } from "./products.mjs";
@@ -11,7 +14,7 @@ const handlers = {
   forumsyy: forum,
   orderssyy: orders,
 };
-async function dispatch(c) {
+async function dispatch(c, env) {
   // Avoid holding a database connection while the browser waits for the next cursor.
   if ((c.route === "GET watch" || c.route === "GET inbox/watch") && c.q.after !== undefined) {
     if (c.route === "GET inbox/watch") c.auth();
@@ -23,6 +26,12 @@ async function dispatch(c) {
       c.service,
       c.before,
     );
+  if (c.service === "userssyy") {
+    if (c.route === "POST register" || c.path === "email" || c.path.startsWith("email/"))
+      return email(c, env, deliver);
+    if (c.path.startsWith("admin/") || ["highlights", "notices", "notices/read"].includes(c.path))
+      return community(c);
+  }
   return handlers[c.service](c);
 }
 export default {
@@ -42,7 +51,7 @@ export default {
         },
       );
     try {
-      const result = await dispatch(await context(req, env.DB));
+      const result = await dispatch(await context(req, env.DB), env);
       return result instanceof Response ? result : json(200, "成功", result);
     } catch (e) {
       if (e.status >= 400 && e.status < 500) return json(e.status, e.message);

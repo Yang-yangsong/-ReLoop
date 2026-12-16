@@ -38,6 +38,17 @@ interface ForumMapper {
   )
   List<Post> list(String topic, long before, long viewer, Long author);
 
+  String SEARCH = """
+    WHERE (#{topic} IS NULL OR p.topic=#{topic})
+    AND (#{q}='' OR LOCATE(#{q},p.title)>0 OR LOCATE(#{q},p.content)>0 OR LOCATE(#{q},p.author)>0)
+    """;
+
+  @Select(SELECT + SEARCH + " ORDER BY p.id DESC LIMIT 12 OFFSET #{offset}")
+  List<Post> page(String topic, String q, long viewer, int offset);
+
+  @Select("SELECT COUNT(*) FROM forum_post p " + SEARCH)
+  long count(String topic, String q);
+
   @Select("SELECT COALESCE(MAX(id),0) FROM forum_post")
   long head();
 

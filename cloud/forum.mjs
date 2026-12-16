@@ -1,5 +1,7 @@
 import { check, found, permit, id, str, flag, ownImage } from "./core.mjs";
 const post = `SELECT p.*,u.nickname author,
+ EXISTS(SELECT 1 FROM picks WHERE kind='PIN' AND target=p.id) pinned,
+ EXISTS(SELECT 1 FROM picks WHERE kind='FEATURE' AND target=p.id) featured,
  (SELECT count(*) FROM replies WHERE postId=p.id) replies,
  (SELECT count(*) FROM likes WHERE postId=p.id) likes,
  EXISTS(SELECT 1 FROM likes WHERE postId=p.id AND uid=?) liked
@@ -44,8 +46,26 @@ export async function entries(c, parent, reply) {
   if (method === "DELETE" && entry) {
     const row = found(await one(select + " AND e.id=?", parent, id(entry)));
     const args = ["DELETE FROM " + table + " WHERE id=? AND " + key + "=?", row.id, parent];
-    if (admin)
-      return logged(args, row.id, reply ? "DELETE_REPLY" : "DELETE_COMMENT", str(b.reason, 240, false));
+    if (admin) {
+      const why = str(b.reason, 240, false) || "请遵守社区规范";
+      const [removed] = await c.db.batch([
+        c.stmt(...args),
+        c.stmt(
+          "INSERT INTO logs(actor,target,action,detail,source) SELECT ?,?,?,?,'productssyy' WHERE changes()>0",
+          uid,
+          row.id,
+          reply ? "DELETE_REPLY" : "DELETE_COMMENT",
+          why,
+        ),
+        c.stmt(
+          "INSERT INTO notices(recipient,title,content) SELECT ?,?,? WHERE changes()>0",
+          row.authorId,
+          reply ? "回复被移除" : "留言被移除",
+          why,
+        ),
+      ]);
+      return !!removed.meta.changes;
+    }
     permit(row.authorId === uid);
     return !!(await run(...args));
   }
@@ -54,6 +74,21 @@ export async function entries(c, parent, reply) {
 export async function forum(c) {
   const { route, path, q, uid, admin, method, one, all, run, before, b, logged } = c;
   const get = async (target) => view(found(await one(post + " AND p.id=?", uid, target)));
+  if (route === "GET page") {
+    const topic = q.topic || "";
+    check(["", "分享", "问答", "求购"].includes(topic));
+    const where =
+      " AND (?='' OR p.topic=?) AND (?='' OR instr(lower(p.title),lower(?)) OR instr(lower(p.content),lower(?)) OR instr(lower(u.nickname),lower(?)))";
+    const args = [topic, topic, c.term, c.term, c.term, c.term];
+    const [rows, count] = await c.db.batch([
+      c.stmt(post + where + " ORDER BY pinned DESC,p.id DESC LIMIT 12 OFFSET ?", uid, ...args, c.offset),
+      c.stmt(
+        "SELECT count(*) total FROM posts p JOIN users u ON u.id=p.authorId WHERE p.removed=0" + where,
+        ...args,
+      ),
+    ]);
+    return { items: rows.results.map(view), total: count.results[0].total };
+  }
   if (route === "GET watch")
     return (await one("SELECT coalesce(max(id),0) cursor FROM posts WHERE removed=0")).cursor;
   if (route === "GET ") {

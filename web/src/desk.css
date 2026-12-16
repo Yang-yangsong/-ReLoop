@@ -790,3 +790,47 @@ aside button b {
     gap: 14px;
   }
 }
+
+.desk-row .row-tools,
+.chips {
+  flex-wrap: wrap;
+}
+.desk-row .row-tools button {
+  white-space: nowrap;
+}
+.entry-copy p {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.bulletin-form {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 9px;
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.bulletin-form :is(input, textarea) {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+  color: inherit;
+}
+.bulletin-form .solid {
+  justify-self: end;
+  padding: 12px 20px;
+}
+@media (max-width: 600px) {
+  .desk-row > b {
+    max-width: 110px;
+  }
+  .desk-row .lead {
+    gap: 8px;
+  }
+  .desk-row .lead small {
+    font-size: 11px;
+  }
+}

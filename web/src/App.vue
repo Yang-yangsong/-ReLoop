@@ -30,6 +30,9 @@ import {
 } from "lucide-vue-next";
 import { night, toggleNight } from "./theme";
 import { motion, jump } from "./motion";
+import MailPass from "./MailPass.vue";
+import Spotlight from "./Spotlight.vue";
+import { cloud } from "./api";
 import CampusPass from "./CampusPass.vue";
 import ItemSpread from "./ItemSpread.vue";
 import MarketPages from "./MarketPages.vue";
@@ -274,18 +277,21 @@ function go(name: Panel) {
 }
 function auth(body: { username: string; password: string }) {
   action(async () => {
-    if (panel.value === "register") await api(U + "/register", "POST", body);
+    if (panel.value !== "login") return;
     const login = await api<Login>(U + "/login", "POST", body);
-    setLogin(login);
-    const next = returnTo.value;
-    close();
-    tell("你好，" + login.user.nickname);
-    if (isAdmin.value && (!next || next === "account")) openDesk();
-    else if (next === "account") {
-      await nextTick();
-      openProfile(login.user.id);
-    } else if (next) await open(next);
+    await finishLogin(login);
   });
+}
+async function finishLogin(login: Login) {
+  setLogin(login);
+  const next = returnTo.value;
+  close();
+  tell("你好，" + login.user.nickname);
+  if (isAdmin.value && (!next || next === "account")) openDesk();
+  else if (next === "account") {
+    await nextTick();
+    openProfile(login.user.id);
+  } else if (next) await open(next);
 }
 function logout() {
   setLogin(null);
@@ -409,6 +415,7 @@ onMounted(async () => {
   <main class="wrap">
     <Feature :items="featured" :initialized="initialized" @browse="browse" @detail="detail" />
     <Room :items="featured" @detail="detail" />
+    <Spotlight v-if="cloud" @detail="detail" @post="(id) => board?.openPostId(id)" />
     <section id="market" tabindex="-1" :aria-busy="busy" aria-label="校园市集">
       <div class="sectionTitle">
         <h2>{{ query ? "搜索结果" : "校园市集" }}<span v-if="!query">THE MARKET</span></h2>
@@ -509,6 +516,7 @@ onMounted(async () => {
       @close="close"
       @switch="show(panel === 'login' ? 'register' : 'login')"
       @submit="auth"
+      @login="finishLogin"
     />
     <ItemSpread
       v-else-if="(panel === 'detail' || panel === 'buy') && selected"
@@ -621,6 +629,10 @@ onMounted(async () => {
           ><button v-if="isAdmin" @click="openDesk">进入管理台</button
           ><button @click="logout"><LogOut :size="16" /> 退出</button>
         </div>
+        <details v-if="cloud" class="account-mail">
+          <summary>邮箱与登录安全</summary>
+          <MailPass purpose="bind" />
+        </details>
         <div class="row">
           <h4>我的发布</h4>
           <button class="hot mini" @click="sell()">发布闲置</button>

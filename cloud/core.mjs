@@ -49,11 +49,11 @@ export async function context(req, db) {
   if (token) {
     check(/^Bearer [a-f0-9]{64}$/.test(token), 401, "请重新登录");
     user = await one(
-      "SELECT u.id,role,enabled FROM users u JOIN sessions s ON u.id=s.uid WHERE s.digest=? AND expires>unixepoch()",
+      "SELECT u.id,role,enabled,coalesce(r.bannedUntil,0)>unixepoch() banned,coalesce(r.mutedUntil,0)>unixepoch() muted FROM users u JOIN sessions s ON u.id=s.uid LEFT JOIN account_rules r ON r.uid=u.id WHERE s.digest=? AND expires>unixepoch()",
       await hash(token.slice(7)),
     );
     check(user, 401, "登录已过期，请重新登录");
-    permit(user.enabled);
+    check(user.enabled && !user.banned, 401, "账号已停用，请联系管理员");
   }
   const uid = user?.id ?? 0;
   const admin = user?.role === "ADMIN";
@@ -67,7 +67,19 @@ export async function context(req, db) {
   const upload = method === "POST" && (path === "images" || path === "profiles/me/avatar");
   const b = {};
   if (method !== "GET") {
-    if (!["login", "register"].includes(path)) auth();
+    if (!(
+      service === "userssyy" &&
+      method === "POST" &&
+      ["login", "register", "email/send", "email/verify"].includes(path)
+    ))
+      auth();
+    if (
+      user?.muted &&
+      ((service === "forumsyy" && method === "POST") ||
+        (service === "productssyy" && path.endsWith("/comments") && method === "POST") ||
+        (service === "userssyy" && path.startsWith("inbox/") && method === "POST"))
+    )
+      check(false, 403, "当前处于禁言期，暂时无法发言");
     const size = Number(req.headers.get("content-length") || 0);
     check(size <= (upload ? 1550000 : 24000), 413, "提交内容过大");
     if (!upload && req.body && req.headers.get("content-length") !== "0") {
@@ -87,7 +99,7 @@ export async function context(req, db) {
     check(row.hits <= max, 429, "操作频繁，请稍后再试");
   }
   if (method !== "GET") {
-    if (service === "userssyy" && ["login", "register"].includes(path)) {
+    if (service === "userssyy" && ["login", "register", "email/send", "email/verify"].includes(path)) {
       const ip = await hash(req.headers.get("CF-Connecting-IP") || "local");
       await throttle(path + ip, path === "register" ? 20 : 50, 600);
       await db.batch([
@@ -116,6 +128,7 @@ export async function context(req, db) {
   const state = q.state || "";
   if (path === "admin/logs" && method === "GET") auth(true);
   return {
+    throttle,
     req,
     db,
     service,

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import MarketPages from "./MarketPages.vue";
 import LoadMark from "./LoadMark.vue";
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
 import {
   LayoutGrid,
+  Search,
   List,
   ImagePlus,
   Repeat2,
@@ -44,7 +46,13 @@ const blank = () => ({
 const posts = ref<Post[]>([]),
   replies = ref<Reply[]>([]),
   current = ref<Post>(),
-  more = ref(false);
+  term = ref(""),
+  query = ref(""),
+  page = ref(1),
+  total = ref(0),
+  toolbar = ref<HTMLElement>(),
+  pages = computed(() => Math.ceil(total.value / 12)),
+  pendingUpdate = ref(false);
 const topic = ref("全部"),
   topics = ["全部", "问答", "求购", "分享"];
 const user = computed(() => session.value?.user);
@@ -81,41 +89,59 @@ let disposed = false;
 onMounted(async () => {
   await feed();
   if (disposed) return;
-  const cursor = topic.value === "全部" ? (posts.value[0]?.id ?? 0) : 0;
+  const cursor = Math.max(0, ...posts.value.map((p) => p.id));
   stop = subscribe(endpoint, cursor, async () => {
-    const seq = version,
-      filter = topic.value;
-    const latest = await api<Post[]>(
-      endpoint + (filter === "全部" ? "" : "?topic=" + encodeURIComponent(filter)),
-    );
-    if (seq !== version) return;
-    const last = latest.at(-1)?.id;
-    // 新页与旧页仍有交集时保留已翻出的内容，长时间离线后从新的第一页继续。
-    const overlap = latest.length === 12 && last && posts.value.some((p) => p.id === last);
-    posts.value = overlap ? [...latest, ...posts.value.filter((p) => p.id < last)] : latest;
-    if (!overlap) more.value = latest.length === 12;
+    if (page.value === 1 && !fetching.value && !dialog.value?.open) await feed(1, true);
+    else pendingUpdate.value = true;
   });
 });
 onBeforeUnmount(() => {
   disposed = true;
+  request?.abort();
   stop?.();
 });
 const canRemove = (p: Reply) => p.authorId === user.value?.id || user.value?.role === "ADMIN";
 const date = (s: string) => s.slice(5, 16).replace("T", " ");
-async function feed(append = false) {
+let request: AbortController | undefined;
+function searchPosts(clear = false) {
+  if (clear) term.value = "";
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+  query.value = term.value.trim();
+  void feed(1);
+}
+function turnPage(target: number) {
+  toolbar.value?.focus({ preventScroll: true });
+  toolbar.value?.scrollIntoView({ behavior: "instant" });
+  void feed(target);
+}
+async function feed(target = page.value, silent = false): Promise<void> {
   const seq = ++version;
+  request?.abort();
+  request = new AbortController();
   fetching.value = true;
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ q: query.value, page: String(target) });
   if (topic.value !== "全部") params.set("topic", topic.value);
-  if (append && posts.value.length) params.set("before", String(posts.value.at(-1)!.id));
-  error.value = "";
+  if (!silent) error.value = "";
   try {
-    const list = await api<Post[]>(endpoint + "?" + params);
+    const result = await api<{ items: Post[]; total: number }>(
+      endpoint + "/page?" + params,
+      "GET",
+      undefined,
+      undefined,
+      request.signal,
+    );
     if (seq !== version) return;
-    posts.value = append ? [...posts.value, ...list] : list;
-    more.value = list.length === 12;
+    total.value = result.total;
+    if (target > 1 && !result.items.length) return await feed(Math.max(1, pages.value));
+    posts.value = result.items;
+    page.value = target;
+    pendingUpdate.value = false;
   } catch (e) {
-    if (seq === version) error.value = (e as Error).message;
+    if (seq === version && !silent) {
+      posts.value = [];
+      total.value = 0;
+      error.value = (e as Error).message;
+    }
   } finally {
     if (seq === version) fetching.value = false;
   }
@@ -225,7 +251,8 @@ function create() {
     const post = await api<Post>(endpoint, "POST", draft.value);
     draft.value = blank();
     topic.value = "全部";
-    await feed();
+    query.value = term.value = "";
+    await feed(1);
     if (dialog.value?.open) await read(post);
   });
 }
@@ -279,7 +306,7 @@ function remove(r?: Reply) {
       </div>
       <Conversation />
     </div>
-    <div class="thread-toolbar">
+    <div class="thread-toolbar" ref="toolbar" tabindex="-1">
       <div>
         <button
           v-for="t in topics"
@@ -287,12 +314,26 @@ function remove(r?: Reply) {
           :aria-pressed="topic === t"
           @click="
             topic = t;
-            feed();
+            feed(1);
           "
         >
           {{ t }}
         </button>
       </div>
+      <form class="post-search" role="search" aria-label="搜索论坛" @submit.prevent="searchPosts()">
+        <input
+          v-model="term"
+          maxlength="100"
+          type="search"
+          enterkeyhint="search"
+          aria-label="搜索帖子"
+          placeholder="搜索标题、正文或作者"
+        />
+        <button v-if="term || query" type="button" aria-label="清空帖子搜索" @click="searchPosts(true)">
+          <X :size="16" />
+        </button>
+        <button type="submit" aria-label="提交帖子搜索"><Search :size="18" /></button>
+      </form>
       <div class="board-tools">
         <button
           @click="toggleView"
@@ -309,7 +350,11 @@ function remove(r?: Reply) {
         </button>
       </div>
     </div>
-    <div :class="{ 'post-wall': prints }">
+    <div class="post-count" role="status">
+      <span v-if="query">“{{ query }}” · </span>{{ topic }} · 共 {{ total }} 篇
+      <button v-if="pendingUpdate" @click="turnPage(1)">讨论有更新，回到第一页 ↑</button>
+    </div>
+    <div :class="{ 'post-wall': prints }" :aria-busy="fetching">
       <div class="thread" v-for="p in posts" :key="p.id">
         <button
           class="author-icon"
@@ -339,6 +384,7 @@ function remove(r?: Reply) {
               }}</small
             >
             <strong
+              ><span v-if="p.pinned || p.featured" class="edit-mark">{{ p.pinned ? "置顶" : "精选" }} · </span
               ><Repeat2 v-if="p.sourceId" :size="15" /> {{ p.title }}
               <Link2 v-if="p.productId" :size="16" /></strong
           ></span>
@@ -354,9 +400,11 @@ function remove(r?: Reply) {
         <button class="read" aria-label="查看讨论" @click="openPost(p)"><ArrowUpRight /></button>
       </div>
     </div>
-    <button class="light load" v-if="more" :disabled="fetching" @click="feed(true)">更多讨论</button>
+    <MarketPages forum :page="page" :pages="pages" :total="total" @change="turnPage" />
     <div v-if="fetching && !posts.length" class="empty"><LoadMark label="正在加载讨论" /></div>
-    <p v-else-if="!posts.length && !error" class="no-thread">暂时没有帖子，来开个话题吧。</p>
+    <p v-else-if="!posts.length && !error" class="no-thread">
+      {{ query ? "没有符合条件的帖子，试试其他关键词。" : "暂时没有帖子，来开个话题吧。" }}
+    </p>
     <p class="error" v-if="error && !dialog?.open">{{ error }}</p>
     <dialog
       ref="dialog"

@@ -15,10 +15,12 @@ class UserController {
 
   private final UserMapper users;
   private final UserService service;
+  private final CampusVerification verification;
 
-  UserController(UserMapper users, UserService service) {
+  UserController(UserMapper users, UserService service, CampusVerification verification) {
     this.users = users;
     this.service = service;
+    this.verification = verification;
   }
 
   record Credentials(
@@ -54,11 +56,36 @@ class UserController {
     return ok(users.search(q.strip(), state, (page - 1) * 12));
   }
 
-  @PostMapping("/register")
-  @Operation(summary = "注册普通账号，用户名为 3–32 位字母、数字或下划线")
-  public Api<Void> register(@Valid @RequestBody Credentials body) {
-    service.register(body.username(), body.password(), body.nickname());
+  record SendCode(
+    @NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,32}") String username,
+    @NotBlank @Email @Size(max = 254) String email,
+    @NotBlank @Size(max = 2048) String challenge,
+    String purpose
+  ) {}
+
+  record Registration(
+    @NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,32}") String username,
+    @NotBlank @Email @Size(max = 254) String email,
+    @NotBlank @Pattern(regexp = "[0-9]{6}") String code,
+    @NotBlank @Pattern(regexp = "(?=.*[A-Za-z])(?=.*[0-9])[ -~]{8,64}") String password,
+    @Size(max = 32) String nickname,
+    String purpose
+  ) {}
+
+  @PostMapping("/email/send")
+  public Api<Void> sendCode(@Valid @RequestBody SendCode body) {
+    require(users.account(body.username()) == null, 409, "用户名已占用");
+    require(users.hasEmail(body.email()) == 0, 409, "该邮箱已注册");
+    verification.send(body.username(), body.email(), body.challenge());
     return ok(null);
+  }
+
+  @PostMapping("/register")
+  @Operation(summary = "通过邮箱验证码注册，密码必须同时包含英文字母和数字")
+  public Api<UserService.Login> register(@Valid @RequestBody Registration body) {
+    verification.verify(body.username(), body.email(), body.code());
+    service.register(body.username(), body.password(), body.nickname(), body.email());
+    return ok(service.login(body.username(), body.password()));
   }
 
   @PostMapping("/login")

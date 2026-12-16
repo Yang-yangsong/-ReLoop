@@ -1,0 +1,7 @@
+USE reloop_user;
+CREATE TABLE IF NOT EXISTS verified_mail (
+  user_id BIGINT PRIMARY KEY,
+  email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL UNIQUE,
+  verified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES sys_user(id) ON DELETE CASCADE
+);

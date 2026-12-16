@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
-const props = defineProps<{ page: number; pages: number; total: number }>();
+const props = defineProps<{ page: number; pages: number; total: number; forum?: boolean }>();
 defineEmits<{ change: [page: number] }>();
 const visible = computed(() => {
   const { page, pages } = props;
@@ -11,8 +11,10 @@ const visible = computed(() => {
 });
 </script>
 <template>
-  <nav v-if="pages > 1" class="market-pages" aria-label="市集分页">
-    <span role="status">共 {{ total }} 件　/　第 {{ page }} 页，共 {{ pages }} 页</span>
+  <nav v-if="pages > 1" class="market-pages" :aria-label="forum ? '论坛分页' : '市集分页'">
+    <span role="status"
+      >共 {{ total }} {{ forum ? "篇" : "件" }}　/　第 {{ page }} 页，共 {{ pages }} 页</span
+    >
     <div>
       <button aria-label="上一页" :disabled="page <= 1" @click="$emit('change', page - 1)">
         <ChevronLeft :size="19" />
